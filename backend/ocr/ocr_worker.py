@@ -20,10 +20,33 @@ def create_engine():
         if not path.is_file():
             raise FileNotFoundError(f'Local OCR model missing: {path.name}. Reinstall pinned OCR dependencies.')
     # Explicit local paths prevent automatic model downloads during terminal operation.
-    return RapidOCR(params={**{f'{stage}.model_path': str(path) for stage, path in paths.items()},
-                            'EngineConfig.onnxruntime.intra_op_num_threads': 1,
-                            'EngineConfig.onnxruntime.inter_op_num_threads': 1,
-                            'Global.log_level': 'error', 'Global.max_side_len': 960})
+    engine = RapidOCR(params={**{f'{stage}.model_path': str(path) for stage, path in paths.items()},
+                              'EngineConfig.onnxruntime.intra_op_num_threads': 1,
+                              'EngineConfig.onnxruntime.inter_op_num_threads': 1,
+                              'Global.log_level': 'error', 'Global.max_side_len': 960})
+    _use_plain_detector_lists(engine)
+    return engine
+
+
+def _use_plain_detector_lists(engine):
+    """Stop RapidOCR from leaking each call's images into reference cycles.
+
+    RapidOCR rebuilds its detector preprocessor on every call with np.array(mean/std).
+    Those values are OmegaConf ListConfig objects, so NumPy's attribute probes make OmegaConf
+    raise and swallow ConfigAttributeError several times per call. Each error's traceback forms
+    a cycle that keeps the whole call stack, including ~5 MB+ of OCR images, alive until a full
+    garbage collection (measured: ~1 GB/min growth). Plain lists hold the same values, so OCR
+    results are unchanged.
+    """
+    detector = getattr(engine, 'text_det', None)
+    if detector is None or not all(hasattr(detector, name) for name in ('mean', 'std')):
+        LOGGER.warning('RapidOCR detector mean/std not found; OCR memory fix not applied '
+                       '(check the pinned rapidocr version)')
+        return
+    for name in ('mean', 'std'):
+        value = getattr(detector, name)
+        if value is not None:  # None keeps RapidOCR's own defaults
+            setattr(detector, name, list(value))
 
 
 def sign_bounds(frame_shape, detection, config):

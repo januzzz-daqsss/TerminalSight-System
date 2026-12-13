@@ -85,7 +85,9 @@ Open the URL printed by Vite. Flask listens on port 5000. On the terminal laptop
 for demos, use `npm.cmd run local` instead of `npm.cmd run dev`: it builds once and
 serves the production bundle on port 4173 with the same `/api` and `/video_feed` proxy.
 Check for an existing server before starting another instance. `-B` prevents Python
-bytecode writes; it does not enable detection or GPU acceleration.
+bytecode writes; it does not enable detection or GPU acceleration. Start the backend with
+`.\.venv\Scripts\python.exe`, not `py`: without an activated venv, `py` runs the global
+Python, which lacks DirectML and RapidOCR (detection falls back to CPU and OCR is off).
 
 Password reset by email OTP needs internet and `TERMINALSIGHT_SMTP_PASSWORD`; when
 email is unavailable the login page shows an error and no code is created. Offline,
