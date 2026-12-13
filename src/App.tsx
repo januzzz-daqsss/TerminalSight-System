@@ -6,19 +6,21 @@ import { PublicView } from "./components/views/PublicView";
 import { useNotifications } from "./notifications/useNotifications";
 import { NotificationBanner, SystemDetails } from "./notifications/NotificationUI";
 import type { Notice, Target } from "./notifications/model";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Bay } from "./types";
 import { initialBays } from "./mockData";
 import { formatClock, formatDate } from "./utils/helpers";
 import { Sidebar } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
-import { AnalyticsView } from "./components/views/AnalyticsView";
-import { CameraZonesView } from "./components/views/CameraZonesView";
-import { ViolationLogsView } from "./components/views/ViolationLogsView";
-import { SettingsView } from "./components/views/SettingsView";
 import { AdminLogin } from "./components/views/AdminLogin";
 import { PublicSignageView } from "./components/views/PublicSignageView";
 import { DashboardView } from "./components/views/DashboardView";
+
+// Heavy secondary views load on first open, keeping login and public screens fast.
+const AnalyticsView = lazy(() => import("./components/views/AnalyticsView").then(m => ({ default: m.AnalyticsView })));
+const CameraZonesView = lazy(() => import("./components/views/CameraZonesView").then(m => ({ default: m.CameraZonesView })));
+const ViolationLogsView = lazy(() => import("./components/views/ViolationLogsView").then(m => ({ default: m.ViolationLogsView })));
+const SettingsView = lazy(() => import("./components/views/SettingsView").then(m => ({ default: m.SettingsView })));
 
 export default function App() {
     const path = window.location.pathname;
@@ -172,11 +174,16 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                 {showSystem && <SystemDetails system={notifications.system} close={closeSystem} testNotification={notifications.testNotification} />}
                 {/* Scrollable content */}
                 <main className="flex-1 overflow-y-auto print:overflow-visible print:p-0 p-5 space-y-5">
+                    <Suspense fallback={<p role="status" className="flex items-center gap-3 text-sm font-semibold text-slate-500">
+                        <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-emerald-500/30 border-t-amber-500 border-r-emerald-500 animate-spin motion-reduce:animate-none" />
+                        Loading…
+                    </p>}>
                     {activeTab === "dashboard" && <DashboardView bays={bays} focusedBay={focusTarget?.target.kind === "bay" ? focusTarget.target.id : undefined} />}
                     {activeTab === "analytics" && <AnalyticsView />}
                     {activeTab === "camera" && <CameraZonesView canConfigure={access.canOperateTerminal} health={notifications.system.cameras} localOnline={notifications.system.local === "Online"} focusedCamera={focusTarget?.target.kind === "camera" ? focusTarget.target.id : undefined} />}
                     {activeTab === "violations" && <ViolationLogsView />}
                     {activeTab === "settings" && (DEMO_MODE ? <><p className="text-sm font-semibold text-amber-800">Settings are read-only in this hosted demonstration.</p><fieldset disabled className="min-w-0"><SettingsView /></fieldset></> : <SettingsView />)}
+                    </Suspense>
                 </main>
             </div>
         </div>

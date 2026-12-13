@@ -5,9 +5,84 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TerminalSight</title>
+    <script>
+      // Public screens use a dark slate background; match it so the TVs never flash the admin green.
+      if (['/public-view', '/signage'].includes(location.pathname)) document.documentElement.classList.add('boot-public');
+    </script>
+    <style>
+      /* Startup screen shown until React replaces #root. Plain CSS: Tailwind is not loaded yet.
+         Colors and glows copy AdminLogin.tsx so the switch to the login page is seamless. */
+      .boot {
+        position: fixed; inset: 0; overflow: hidden;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+        background: linear-gradient(to bottom right, #064e3b, #065f46, #0f172a);
+        background: linear-gradient(to bottom right in oklab, oklch(37.8% .077 168.94), oklch(43.2% .095 166.913), oklch(20.8% .042 265.755));
+        color: rgb(255 255 255 / .85);
+        font: 600 15px/1.5 "Inter", ui-sans-serif, system-ui, sans-serif; letter-spacing: .01em;
+      }
+      .boot-glows { position: absolute; inset: 0; opacity: .1; pointer-events: none; }
+      .boot-glows span { position: absolute; border-radius: 50%; }
+      .boot-glow-amber {
+        width: 384px; height: 384px; top: -80px; left: -80px; filter: blur(100px);
+        background: oklch(82.8% .189 84.429); animation: boot-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite;
+      }
+      .boot-glow-emerald { width: 500px; height: 500px; bottom: 0; right: 0; filter: blur(120px); background: oklch(69.6% .17 162.48); }
+      .boot-mark { position: relative; width: 128px; height: 128px; display: grid; place-items: center; }
+      .boot-track, .boot-ring {
+        position: absolute; inset: 0; border-radius: 50%;
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      }
+      .boot-track { background: rgb(255 255 255 / .12); }
+      /* A comet: transparent tail, emerald body, bright amber head that leads the clockwise spin. */
+      .boot-ring {
+        background: conic-gradient(transparent 0turn, transparent .2turn, oklch(76.5% .177 163.223) .6turn, oklch(82.8% .189 84.429) 1turn);
+        animation: boot-spin 1.1s linear infinite;
+      }
+      .boot-ring::after {
+        content: ""; position: absolute; top: 0; left: 50%; width: 5px; height: 5px; margin-left: -4px;
+        border-radius: 50%; background: oklch(82.8% .189 84.429);
+      }
+      .boot-tile {
+        position: relative; width: 80px; height: 80px; border-radius: 1rem;
+        display: grid; place-items: center; color: #fff;
+        background: linear-gradient(to bottom right in oklab, oklch(69.6% .17 162.48), oklch(76.9% .188 70.08));
+        box-shadow: 0 10px 15px -3px oklch(69.6% .17 162.48 / .3), 0 4px 6px -4px oklch(69.6% .17 162.48 / .3);
+      }
+      .boot p { position: relative; margin: 0; }
+      .boot-public .boot { background: oklch(12.9% .042 264.695); }
+      .boot-public .boot-glows { display: none; }
+      @keyframes boot-spin { to { transform: rotate(1turn); } }
+      @keyframes boot-pulse { 50% { opacity: .5; } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-glow-amber { animation: none; }
+        /* A still, full emerald-to-amber ring instead of the spinning comet. */
+        .boot-ring { animation: none; background: conic-gradient(oklch(76.5% .177 163.223), oklch(82.8% .189 84.429), oklch(76.5% .177 163.223)); }
+        .boot-ring::after { display: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until React mounts and replaces it, so a slow load never looks like a blank page. -->
+      <div class="boot">
+        <div class="boot-glows" aria-hidden="true"><span class="boot-glow-amber"></span><span class="boot-glow-emerald"></span></div>
+        <div class="boot-mark" aria-hidden="true">
+          <span class="boot-track"></span>
+          <span class="boot-ring"></span>
+          <span class="boot-tile">
+            <!-- lucide "monitor-smartphone" icon (ISC license), the same icon as the login tile. -->
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" />
+              <path d="M10 19v-3.96 3.15" />
+              <path d="M7 19h5" />
+              <rect width="6" height="10" x="16" y="12" rx="2" />
+            </svg>
+          </span>
+        </div>
+        <p role="status">Loading TerminalSight…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

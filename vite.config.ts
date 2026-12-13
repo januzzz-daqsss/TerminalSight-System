@@ -10,7 +10,8 @@ export default defineConfig(({ mode }) => {
   return {
   // Demo builds must never copy local camera videos or other public assets.
   publicDir: hostedDemo ? false : 'public',
-  server: { proxy: localProxy },
+  // Warm-up prepares the entry modules at dev-server start, not on the first browser visit.
+  server: { proxy: localProxy, warmup: { clientFiles: ['./src/main.tsx'] } },
   preview: { proxy: localProxy },
   plugins: [
     react(),

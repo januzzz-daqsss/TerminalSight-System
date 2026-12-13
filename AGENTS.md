@@ -81,9 +81,11 @@ backend and frontend in separate PowerShell terminals:
 npm.cmd run dev
 ```
 
-Open the URL printed by Vite. Flask listens on port 5000. Check for an existing
-server before starting another instance. `-B` prevents Python bytecode writes;
-it does not enable detection or GPU acceleration.
+Open the URL printed by Vite. Flask listens on port 5000. On the terminal laptop and
+for demos, use `npm.cmd run local` instead of `npm.cmd run dev`: it builds once and
+serves the production bundle on port 4173 with the same `/api` and `/video_feed` proxy.
+Check for an existing server before starting another instance. `-B` prevents Python
+bytecode writes; it does not enable detection or GPU acceleration.
 
 ## Verification
 
