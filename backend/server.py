@@ -106,27 +106,34 @@ def init_db():
 SMTP_SENDER_EMAIL = "janustheq@gmail.com"
 SMTP_APP_PASSWORD = os.environ.get("TERMINALSIGHT_SMTP_PASSWORD", "")
 
-def send_email_async(to_email, otp):
-    try:
-        msg = MIMEText(f"Your TerminalSight Admin OTP code is: {otp}\n\nThis code will expire in 5 minutes.")
-        msg['Subject'] = 'TerminalSight Password Reset OTP'
-        msg['From'] = SMTP_SENDER_EMAIL
-        msg['To'] = to_email
+OTP_TTL_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+SMTP_TIMEOUT_SECONDS = 10
+PASSWORD_SYMBOLS = "@#$%^&*()_+-=[]{}|;:',.<>/?"
 
-        server = smtplib.SMTP('smtp.gmail.com', 587)
+def password_meets_policy(password):
+    """Strict policy shared by the reset endpoint and the terminal recovery command."""
+    return (len(password) >= 12 and any(c.islower() for c in password) and any(c.isupper() for c in password)
+            and any(c.isdigit() for c in password) and any(c in PASSWORD_SYMBOLS for c in password))
+
+def send_otp_email(to_email, otp):
+    """Send the reset code synchronously; raises if email is unavailable (for example offline)."""
+    msg = MIMEText(f"Your TerminalSight Admin OTP code is: {otp}\n\nThis code will expire in 5 minutes.")
+    msg['Subject'] = 'TerminalSight Password Reset OTP'
+    msg['From'] = SMTP_SENDER_EMAIL
+    msg['To'] = to_email
+    with smtplib.SMTP('smtp.gmail.com', 587, timeout=SMTP_TIMEOUT_SECONDS) as server:
         server.starttls()
         server.login(SMTP_SENDER_EMAIL, SMTP_APP_PASSWORD)
         server.send_message(msg)
-        server.quit()
-    except Exception as e:
-        print(f"❌ Failed to send email: {e}")
 
 # --- GLOBAL STATE VARIABLES ---
 live_status = {"Bay_1": "AVAILABLE", "Bay_2": "AVAILABLE", "Bay_3": "AVAILABLE", "Bay_4": "AVAILABLE", "Bay_5": "AVAILABLE", "Bay_6": "AVAILABLE", "Bay_7": "AVAILABLE", "Bay_8": "AVAILABLE", "Bay_9": "AVAILABLE", "Bay_10": "AVAILABLE"}
 timers = {f'Bay_{n}': {'start_time': None, 'is_active': False} for n in range(1, 11)}
 
-# OTP Storage (In-memory dict: {username: {"otp": "123456", "expires": time}})
+# OTP Storage (In-memory dict: {username: {"otp": "123456", "expires": time, "attempts": 0}})
 active_otps = {}
+otp_lock = threading.Lock()
 latest_frame_sb = None # Holds the most recent image for Southbound
 latest_frame_nb = None # Holds the most recent image for Northbound
 occupancy = OccupancyState()
@@ -594,22 +601,24 @@ def request_otp():
         return jsonify({"success": False, "message": "No administrator found with that email address."}), 404
 
     username, email = user
+    recovery = "Ask the system administrator to reset the password on the terminal PC."
 
-    # Generate 6-digit OTP
+    if not SMTP_APP_PASSWORD:
+        return jsonify({"success": False, "message": f"Password reset email is not configured on this terminal. {recovery}"}), 503
+
+    # Generate 6-digit OTP. It is only ever sent by email, never returned to the browser.
     otp = str(secrets.randbelow(900000) + 100000)
+    try:
+        send_otp_email(email, otp)
+    except Exception as error:
+        app.logger.warning("Password reset email failed: %s: %s", type(error).__name__, error)
+        return jsonify({"success": False, "message": f"Could not send the reset email. Email reset needs an internet connection. {recovery}"}), 503
 
-    # Store OTP with a 5-minute expiration
-    active_otps[username] = {
-        "otp": otp,
-        "expires": time.time() + 300
-    }
+    # Store the OTP only after the email was accepted, with a 5-minute expiration.
+    with otp_lock:
+        active_otps[username] = {"otp": otp, "expires": time.time() + OTP_TTL_SECONDS, "attempts": 0}
 
-    # Actually send the OTP in a background thread so the API doesn't freeze waiting for the network
-    threading.Thread(target=send_email_async, args=(email, otp)).start()
-
-    # For security, you shouldn't return the real OTP to the frontend in production,
-    # but we'll leave it in the payload for now so you can still test it before hooking up the Gmail account.
-    return jsonify({"success": True, "message": f"OTP sent to email: {email}", "username": username, "demo_otp": otp})
+    return jsonify({"success": True, "message": f"A 6-digit code was sent to {email}.", "username": username})
 
 @app.route('/api/reset_password', methods=['POST', 'OPTIONS'])
 def reset_password():
@@ -624,33 +633,33 @@ def reset_password():
     if not username or not otp or not new_password:
         return jsonify({"success": False, "message": "Missing required fields."}), 400
 
-    # Check if OTP exists and is valid
-    if username not in active_otps:
-        return jsonify({"success": False, "message": "No active OTP request found."}), 400
+    # Check the OTP, validate the password, save it and consume the OTP under one lock, so two
+    # requests with the same correct code cannot both reset the password. Wrong guesses are
+    # limited, then the code is cancelled; a weak password leaves the code valid for a retry.
+    with otp_lock:
+        otp_data = active_otps.get(username)
+        if otp_data is None:
+            return jsonify({"success": False, "message": "No active OTP request found."}), 400
+        if time.time() > otp_data["expires"]:
+            del active_otps[username]
+            return jsonify({"success": False, "message": "OTP has expired."}), 400
+        if not secrets.compare_digest(otp_data["otp"].encode(), str(otp).encode()):
+            otp_data["attempts"] += 1
+            if otp_data["attempts"] >= OTP_MAX_ATTEMPTS:
+                del active_otps[username]
+                return jsonify({"success": False, "message": "Too many incorrect codes. Request a new code."}), 400
+            return jsonify({"success": False, "message": "Invalid OTP code."}), 400
 
-    otp_data = active_otps[username]
-    if time.time() > otp_data["expires"]:
+        # Validate strict password criteria (the code stays valid if this fails)
+        if not isinstance(new_password, str) or not password_meets_policy(new_password):
+            return jsonify({"success": False, "message": "Password does not meet strict criteria."}), 400
+
+        # Reset the password, then consume the OTP; a failed write leaves the code usable.
+        new_salt = secrets.token_hex(16)
+        new_hash = hash_password(new_password, new_salt)
+        with closing(sqlite3.connect(DB_FILE)) as conn, conn:
+            conn.execute("UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?", (new_hash, new_salt, username))
         del active_otps[username]
-        return jsonify({"success": False, "message": "OTP has expired."}), 400
-
-    if otp_data["otp"] != otp:
-        return jsonify({"success": False, "message": "Invalid OTP code."}), 400
-
-    # Validate strict password criteria
-    if len(new_password) < 12 or not any(c.islower() for c in new_password) or not any(c.isupper() for c in new_password) or not any(c.isdigit() for c in new_password) or not any(c in "@#$%^&*()_+-=[]{}|;:',.<>/?" for c in new_password):
-        return jsonify({"success": False, "message": "Password does not meet strict criteria."}), 400
-
-    # Reset the password
-    conn = sqlite3.connect(DB_FILE)
-    cursor = conn.cursor()
-    new_salt = secrets.token_hex(16)
-    new_hash = hash_password(new_password, new_salt)
-    cursor.execute("UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?", (new_hash, new_salt, username))
-    conn.commit()
-    conn.close()
-
-    # Clear the used OTP
-    del active_otps[username]
 
     return jsonify({"success": True, "message": "Password has been securely reset!"})
 

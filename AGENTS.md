@@ -87,6 +87,14 @@ serves the production bundle on port 4173 with the same `/api` and `/video_feed`
 Check for an existing server before starting another instance. `-B` prevents Python
 bytecode writes; it does not enable detection or GPU acceleration.
 
+Password reset by email OTP needs internet and `TERMINALSIGHT_SMTP_PASSWORD`; when
+email is unavailable the login page shows an error and no code is created. Offline,
+reset an administrator password on the terminal PC (signs out existing sessions):
+
+```powershell
+.\.venv\Scripts\python.exe -B -m backend.reset_admin_password admin
+```
+
 ## Verification
 
 Choose checks relevant to the change. Documentation-only edits need path and

@@ -86,7 +86,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
             const data = await response.json();
             if (data.success) {
                 setResetUsername(data.username);
-                setSuccessMsg(`OTP sent to ${contact}! (For demo: ${data.demo_otp})`);
+                setSuccessMsg(`A 6-digit code was sent to ${contact}. Check your inbox.`);
                 setView("reset_password");
             } else {
                 setError(data.message || "Failed to request OTP");
