@@ -14,7 +14,7 @@ import os
 import hashlib
 import secrets
 import smtplib
-from email.mime.text import MIMEText
+from backend.reset_email import build_reset_email
 
 from backend.state.system_status import camera_state, snapshot
 from backend.state.occupancy import OccupancyState
@@ -123,7 +123,8 @@ def load_runtime_settings():
 # Database initialization is explicit in main() and isolated API tests.
 
 # --- FUNCTIONAL OTP SENDERS ---
-SMTP_SENDER_EMAIL = "janustheq@gmail.com"
+# Both come from the environment; nothing is hard-coded. Missing values disable email reset (503).
+SMTP_SENDER_EMAIL = os.environ.get("TERMINALSIGHT_SMTP_USER", "").strip()
 SMTP_APP_PASSWORD = os.environ.get("TERMINALSIGHT_SMTP_PASSWORD", "")
 
 OTP_TTL_SECONDS = 300
@@ -138,10 +139,7 @@ def password_meets_policy(password):
 
 def send_otp_email(to_email, otp):
     """Send the reset code synchronously; raises if email is unavailable (for example offline)."""
-    msg = MIMEText(f"Your TerminalSight Admin OTP code is: {otp}\n\nThis code will expire in 5 minutes.")
-    msg['Subject'] = 'TerminalSight Password Reset OTP'
-    msg['From'] = SMTP_SENDER_EMAIL
-    msg['To'] = to_email
+    msg = build_reset_email(SMTP_SENDER_EMAIL, to_email, otp, OTP_TTL_SECONDS // 60)
     with smtplib.SMTP('smtp.gmail.com', 587, timeout=SMTP_TIMEOUT_SECONDS) as server:
         server.starttls()
         server.login(SMTP_SENDER_EMAIL, SMTP_APP_PASSWORD)
@@ -767,7 +765,7 @@ def request_otp():
     username, email = user
     recovery = "Ask the system administrator to reset the password on the terminal PC."
 
-    if not SMTP_APP_PASSWORD:
+    if not SMTP_APP_PASSWORD or not SMTP_SENDER_EMAIL:
         audit(action, 'Authentication', 'Failed: reset email is not configured on this terminal.', 'Failed', username)
         return jsonify({"success": False, "message": f"Password reset email is not configured on this terminal. {recovery}"}), 503
 

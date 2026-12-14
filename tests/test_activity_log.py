@@ -137,6 +137,7 @@ class ApiTests(ActivityTest):
     def test_password_reset_is_logged_without_the_code_or_password(self):
         sent = {}
         self.api.SMTP_APP_PASSWORD = 'configured-for-test'
+        self.api.SMTP_SENDER_EMAIL = 'sender@example.test'
         self.api.send_otp_email = lambda email, otp: sent.update(otp=otp)
         self.client.post('/api/request_otp', json={'contact': 'unknown@example.com'})
         self.client.post('/api/request_otp', json={'contact': 'janustheq@gmail.com'})

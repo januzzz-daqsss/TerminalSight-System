@@ -31,6 +31,7 @@ class OtpEndpointTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.api = load_api(self.temp.name)
         self.api.SMTP_APP_PASSWORD = 'test-app-password'
+        self.api.SMTP_SENDER_EMAIL = 'sender@example.test'
         self.client = self.api.app.test_client()
         self.sent = []
         sender = patch.object(self.api, 'send_otp_email', side_effect=lambda to, otp: self.sent.append((to, otp)))
@@ -162,6 +163,94 @@ class OtpEndpointTests(unittest.TestCase):
         response = self.reset(otp)
         self.assertEqual(response.json['message'], 'OTP has expired.')
         self.assertNotIn('admin', self.api.active_otps)
+
+
+class FakeSMTP:
+    """Stands in for smtplib.SMTP: records the connection and the message, sends nothing."""
+    instances = []
+    fail_login = False
+
+    def __init__(self, host, port, timeout=None):
+        self.host, self.port, self.timeout = host, port, timeout
+        self.calls, self.messages = [], []
+        FakeSMTP.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.calls.append('quit')
+        return False
+
+    def starttls(self):
+        self.calls.append('starttls')
+
+    def login(self, user, password):
+        self.calls.append(('login', user, password))
+        if FakeSMTP.fail_login:
+            raise OSError('simulated authentication failure')
+
+    def send_message(self, message):
+        self.calls.append('send')
+        self.messages.append(message)
+
+
+class BrandedEmailTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.api = load_api(self.temp.name)
+        self.api.SMTP_APP_PASSWORD = 'test-app-password'
+        self.api.SMTP_SENDER_EMAIL = 'sender@example.test'
+        FakeSMTP.instances, FakeSMTP.fail_login = [], False
+        smtp = patch.object(self.api.smtplib, 'SMTP', FakeSMTP)
+        smtp.start()
+        self.addCleanup(smtp.stop)
+        self.client = self.api.app.test_client()
+
+    def test_sends_branded_html_with_plain_text_fallback_using_existing_connection(self):
+        response = self.client.post('/api/request_otp', json={'contact': EMAIL})
+        self.assertEqual(response.status_code, 200, response.json)
+        server = FakeSMTP.instances[0]
+        # Sending logic unchanged: Gmail, STARTTLS before login, the same timeout, env sender.
+        self.assertEqual((server.host, server.port, server.timeout), ('smtp.gmail.com', 587, self.api.SMTP_TIMEOUT_SECONDS))
+        self.assertEqual(server.calls, ['starttls', ('login', 'sender@example.test', 'test-app-password'), 'send', 'quit'])
+        message = server.messages[0]
+        self.assertEqual(message.get_content_type(), 'multipart/alternative')
+        self.assertEqual(message['To'], EMAIL)
+        self.assertIn('sender@example.test', message['From'])
+        self.assertIn('TerminalSight', message['From'])
+        text, html = message.get_payload()
+        self.assertEqual((text.get_content_type(), html.get_content_type()), ('text/plain', 'text/html'))
+        code = self.api.active_otps['admin']['otp']
+        text_body = text.get_payload(decode=True).decode()
+        html_body = html.get_payload(decode=True).decode()
+        for body in (text_body, html_body):
+            self.assertIn(code, body)
+            self.assertIn('5 minutes', body)
+            self.assertIn('TerminalSight', body)
+        for part in ('#059669', '#f59e0b', 'name="viewport"', 'max-width:520px', 'Did not request this?'):
+            self.assertIn(part, html_body)
+        self.assertNotIn('<img', html_body)  # text logo: nothing is fetched when the email opens
+        self.assertNotIn(code, response.get_data(as_text=True))
+
+    def test_send_failure_keeps_existing_503_and_stores_no_code(self):
+        FakeSMTP.fail_login = True
+        response = self.client.post('/api/request_otp', json={'contact': EMAIL})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('admin', self.api.active_otps)
+
+    def test_missing_sender_address_is_reported_as_not_configured(self):
+        self.api.SMTP_SENDER_EMAIL = ''
+        response = self.client.post('/api/request_otp', json={'contact': EMAIL})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('not configured', response.json['message'])
+        self.assertEqual(FakeSMTP.instances, [])
+
+    def test_sender_comes_from_environment_not_source(self):
+        source = (ROOT / 'backend' / 'server.py').read_text(encoding='utf-8')
+        self.assertIn('TERMINALSIGHT_SMTP_USER', source)
+        self.assertNotRegex(source.split('SMTP_SENDER_EMAIL =', 1)[1].splitlines()[0], r'@')
 
 
 class RecoveryCommandTests(unittest.TestCase):

@@ -24,7 +24,8 @@ and SSD300-VGG16. RapidOCR reads destination signs locally.
   exception; do not describe it as offline functionality.
 - Keep credentials out of source code, screenshots and logs. The email password
   belongs in `TERMINALSIGHT_SMTP_PASSWORD`. Preserve authentication on protected
-  endpoints, including detection settings and occupancy CSV export.
+  endpoints, including detection settings and occupancy CSV export. The reset email
+  sender address belongs in `TERMINALSIGHT_SMTP_USER`.
 - Preserve `terminalsight.db`, sample videos, trained weights and local settings.
   Use temporary databases for tests. Do not reset or overwrite operational data.
 - Keep large ignored assets and machine-specific configuration out of commits.
