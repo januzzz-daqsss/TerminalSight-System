@@ -8,6 +8,7 @@ import {
     MapPin,
     Clock,
     Activity,
+    AlertTriangle,
 } from "lucide-react";
 import { Bay } from "../../types";
 import { formatTimer } from "../../utils/helpers";
@@ -26,6 +27,8 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
     const isAvailable = bay.status === "Available";
     const isOccupied = bay.status === "Occupied";
     const isOverstaying = bay.status === "Overstaying";
+    // Confirmed by the backend over several seconds; the title text comes from the backend.
+    const wrongType = bay.wrongVehicleType ? bay.alerts?.find(alert => alert.type === "wrong_vehicle_type") : undefined;
 
     const cardBase =
         "relative flex flex-col rounded-xl border-2 p-4 transition-all duration-300 select-none";
@@ -136,6 +139,17 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                                 : `-${formatTimer(bay.timeRemaining!)} overstayed`}
                         </span>
                     </div>
+
+                    {wrongType && (
+                        <div role="status" title={wrongType.message} className="flex flex-col gap-0.5 rounded-lg border-2 border-amber-600 bg-white px-3 py-1.5 text-amber-800">
+                            <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-wide uppercase">
+                                <AlertTriangle size={12} /> {wrongType.title}
+                            </span>
+                            {bay.allowedVehicleType && (
+                                <span className="text-[11px] font-semibold">Allowed: {bay.allowedVehicleType}</span>
+                            )}
+                        </div>
+                    )}
 
                     {isOverstaying && (
                         <div className="flex items-center gap-1.5 bg-red-600 text-white rounded-lg px-3 py-1.5">

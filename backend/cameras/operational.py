@@ -227,7 +227,8 @@ class CameraManager:
                            observationEpoch=f"{owner['instance']}:{owner['generation']}" if owner else None)
                 if not row['monitored']:
                     row.update(status='Unmonitored', vehicleType=None, route=None, routeDetails=[], ocrState=None,
-                               ocrConfidence=None, timeRemaining=None, sessionId=None, elapsedSeconds=0)
+                               ocrConfidence=None, timeRemaining=None, sessionId=None, elapsedSeconds=0,
+                               wrongVehicleType=False, alerts=[])
             return rows
 
     def stream(self, identifier):

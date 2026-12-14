@@ -1,5 +1,5 @@
 import { DEMO_MODE } from "../../demo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     CheckCircle2,
     Save,
@@ -14,12 +14,16 @@ import {
     Lock,
     Loader2
 } from "lucide-react";
+import { fetchStayLimits, saveStayLimits, STAY_MINUTES, validStayMinutes } from "../../violations/api";
+import type { StayLimits } from "../../violations/api";
 
 // Manages system configurations including timers, audio PA, and cloud sync.
 
+// Maximum stay is stored on the terminal backend (System_Setting), not in this browser.
+const defaultStayInput = { Bus: String(STAY_MINUTES.default), "UV Express": String(STAY_MINUTES.default) };
+type StayInput = Record<keyof StayLimits, string>;
+
 const defaultSettings = {
-    busGracePeriod: 15,
-    uvGracePeriod: 10,
     autoReset: true,
     warningTime: 2,
     language: "bisaya",
@@ -35,7 +39,23 @@ export function SettingsView() {
         return saved ? JSON.parse(saved) : defaultSettings;
     });
 
-    const [saveStatus, setSaveStatus] = useState<"idle" | "saved">("idle");
+    const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+    const [stayInput, setStayInput] = useState<StayInput>(defaultStayInput);
+    const [stayLoaded, setStayLoaded] = useState(false);
+    const [stayMessage, setStayMessage] = useState("");
+
+    useEffect(() => {
+        if (DEMO_MODE) return;
+        const controller = new AbortController();
+        fetchStayLimits(controller.signal)
+            .then(limits => {
+                setStayInput({ Bus: String(limits.Bus), "UV Express": String(limits["UV Express"]) });
+                setStayLoaded(true);
+                setStayMessage("");
+            })
+            .catch(error => { if (!controller.signal.aborted) setStayMessage(`Maximum stay could not be loaded: ${error.message}`); });
+        return () => controller.abort();
+    }, []);
     const [isTestingPA, setIsTestingPA] = useState(false);
 
     // Account Settings State
@@ -137,11 +157,29 @@ export function SettingsView() {
     const handleReset = () => {
         if (DEMO_MODE) return;
         setSettings(defaultSettings);
+        setStayInput(defaultStayInput); // Saved to the backend only when Save is pressed.
     };
 
-    const handleSave = () => {
-        if (DEMO_MODE) return;
+    const handleSave = async () => {
+        if (DEMO_MODE || saveStatus === "saving") return;
         localStorage.setItem("terminalsight-settings", JSON.stringify(settings));
+        if (stayLoaded) {
+            const limits = { Bus: Number(stayInput.Bus), "UV Express": Number(stayInput["UV Express"]) };
+            if (!validStayMinutes(limits.Bus) || !validStayMinutes(limits["UV Express"])) {
+                setStayMessage(`Maximum stay must be a whole number from ${STAY_MINUTES.min} to ${STAY_MINUTES.max} minutes. Nothing was saved to the terminal.`);
+                return;
+            }
+            setSaveStatus("saving");
+            try {
+                const saved = await saveStayLimits(limits);
+                setStayInput({ Bus: String(saved.Bus), "UV Express": String(saved["UV Express"]) });
+                setStayMessage("");
+            } catch (error) {
+                setSaveStatus("idle");
+                setStayMessage(`Maximum stay was not saved: ${(error as Error).message}`);
+                return;
+            }
+        }
         setSaveStatus("saved");
         setTimeout(() => setSaveStatus("idle"), 2000);
     };
@@ -203,42 +241,33 @@ export function SettingsView() {
                         </h3>
                     </div>
                     <div className="space-y-5 max-w-2xl">
+                        {stayMessage && (
+                            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                                {stayMessage}
+                            </p>
+                        )}
                         <div className="grid grid-cols-2 gap-6">
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                                    Bus Grace Period (Minutes)
-                                </label>
-                                <input
-                                    type="number"
-                                    value={settings.busGracePeriod}
-                                    onChange={(e) =>
-                                        handleChange(
-                                            "busGracePeriod",
-                                            parseInt(e.target.value) || 0,
-                                        )
-                                    }
-                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                                />
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Allowed docking time before overstay alert.
-                                </p>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                                    UV Express Grace Period (Minutes)
-                                </label>
-                                <input
-                                    type="number"
-                                    value={settings.uvGracePeriod}
-                                    onChange={(e) =>
-                                        handleChange("uvGracePeriod", parseInt(e.target.value) || 0)
-                                    }
-                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                                />
-                                <p className="text-xs text-slate-500 mt-1">
-                                    Allowed docking time before overstay alert.
-                                </p>
-                            </div>
+                            {(["Bus", "UV Express"] as const).map((vehicle) => (
+                                <div key={vehicle}>
+                                    <label htmlFor={`max-stay-${vehicle}`} className="block text-sm font-semibold text-slate-700 mb-1.5">
+                                        Maximum Stay: {vehicle} (Minutes)
+                                    </label>
+                                    <input
+                                        id={`max-stay-${vehicle}`}
+                                        type="number"
+                                        min={STAY_MINUTES.min}
+                                        max={STAY_MINUTES.max}
+                                        step={1}
+                                        value={stayInput[vehicle]}
+                                        disabled={!DEMO_MODE && !stayLoaded}
+                                        onChange={(e) => { if (!DEMO_MODE) setStayInput((prev) => ({ ...prev, [vehicle]: e.target.value })); }}
+                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
+                                    />
+                                    <p className="text-xs text-slate-500 mt-1">
+                                        Overstay alert after this time ({STAY_MINUTES.min}-{STAY_MINUTES.max}). Saved on the terminal and applied at once.
+                                    </p>
+                                </div>
+                            ))}
                         </div>
                         <div className="flex items-center justify-between pt-2">
                             <div>
@@ -531,15 +560,18 @@ export function SettingsView() {
                     Reset to Defaults
                 </button>
                 <button
-                    onClick={handleSave}
+                    onClick={() => void handleSave()}
+                    disabled={saveStatus === "saving"}
                     className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all duration-300 hover:scale-105 shadow-sm ${saveStatus === "saved" ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200" : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200"}`}
                 >
                     {saveStatus === "saved" ? (
                         <CheckCircle2 size={16} />
+                    ) : saveStatus === "saving" ? (
+                        <Loader2 size={16} className="animate-spin" />
                     ) : (
                         <Save size={16} />
                     )}
-                    {saveStatus === "saved" ? "Saved!" : "Save Configurations"}
+                    {saveStatus === "saved" ? "Saved!" : saveStatus === "saving" ? "Saving..." : "Save Configurations"}
                 </button>
             </div>
 

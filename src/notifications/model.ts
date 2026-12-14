@@ -1,3 +1,5 @@
+import type { Bay, ViolationType } from '../types';
+
 export type Priority = 'high' | 'medium' | 'low';
 export type Target = { kind: 'bay' | 'camera'; id: number } | { kind: 'system' };
 export interface Notice {
@@ -49,6 +51,21 @@ export class EventGate {
         return true;
     }
     resolve(key: string) { return this.active.delete(key); }
+}
+
+/** Bay alert kinds; the notice key is `${type}:bay:${id}:${sessionId}` (overstay keeps its old prefix). */
+export const BAY_ALERT_TYPES: ViolationType[] = ['overstay', 'wrong_vehicle_type'];
+export const bayAlertPrefix = (type: ViolationType, bayId: number) => `${type}:bay:${bayId}`;
+
+/** One high-priority notice per active backend alert on a monitored bay. Wording comes from the backend. */
+export function bayAlertNotices(bay: Bay): NoticeInput[] {
+    if (bay.monitored === false || bay.status === 'Unmonitored') return [];
+    return (bay.alerts ?? [])
+        .filter(alert => BAY_ALERT_TYPES.includes(alert.type) && alert.title && alert.message)
+        .map(alert => ({
+            key: `${bayAlertPrefix(alert.type, bay.id)}:${bay.sessionId || 'legacy'}`,
+            title: alert.title, message: alert.message, priority: 'high' as const, target: { kind: 'bay' as const, id: bay.id },
+        }));
 }
 
 export function cloudEvents(previous: CloudStatus | null, next: CloudStatus): NoticeInput[] {

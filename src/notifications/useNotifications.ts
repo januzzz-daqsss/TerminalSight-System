@@ -1,7 +1,7 @@
 import { DEMO_MODE } from '../demo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bay } from '../types';
-import { cloudEvents, EventGate, initialSystem } from './model';
+import { BAY_ALERT_TYPES, bayAlertNotices, bayAlertPrefix, cloudEvents, EventGate, initialSystem } from './model';
 import type { Notice, NoticeInput, SystemStatus } from './model';
 
 const STORAGE = 'terminalsight-notifications-v1';
@@ -79,20 +79,27 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
     useEffect(() => {
         if (DEMO_MODE || !enabled || !liveDataReady) return;
         for (const bay of bays) {
-            const prefix = `overstay:bay:${bay.id}`;
-            const key = `${prefix}:${bay.sessionId || 'legacy'}`;
+            const session = bay.sessionId || 'legacy';
+            const prefixes = BAY_ALERT_TYPES.map(type => bayAlertPrefix(type, bay.id));
             const changedEpoch = bayEpochs.current.has(bay.id) && bayEpochs.current.get(bay.id) !== bay.observationEpoch;
             bayEpochs.current.set(bay.id, bay.observationEpoch);
             if (changedEpoch) {
-                for (const active of gate.current.active) if (active.startsWith(`${prefix}:`)) resolve(active);
+                for (const active of gate.current.active) if (prefixes.some(prefix => active.startsWith(`${prefix}:`))) resolve(active);
             }
             if (bay.monitored === false || bay.status === 'Unmonitored') continue;
             for (const active of gate.current.active) {
-                if ((active === prefix || active.startsWith(`${prefix}:`)) && active !== key) resolve(active);
+                for (const prefix of prefixes) {
+                    if ((active === prefix || active.startsWith(`${prefix}:`)) && active !== `${prefix}:${session}`) resolve(active);
+                }
             }
-            if (bay.status === 'Overstaying') publish({ key, title: 'Overstay Violation', message: `Bay ${bay.id} (${bay.vehicleType || 'Vehicle'}) has exceeded its loading limit.`, priority: 'high', target: { kind: 'bay', id: bay.id } }, true);
+            // Overstay and wrong vehicle type: text from the backend's alert_messages.py.
+            for (const notice of bayAlertNotices(bay)) publish(notice, true);
             // Occupied may fluctuate around a threshold; only departure ends this episode.
-            if (!changedEpoch && bay.status === 'Available' && resolve(key)) publish({ key: `${key}:resolved`, title: 'Bay Cleared', message: `Bay ${bay.id} is available again.`, priority: 'medium', target: { kind: 'bay', id: bay.id } });
+            if (!changedEpoch && bay.status === 'Available') {
+                let cleared = false;
+                for (const prefix of prefixes) cleared = resolve(`${prefix}:${session}`) || cleared;
+                if (cleared) publish({ key: `${prefixes[0]}:${session}:resolved`, title: 'Bay Cleared', message: `Bay ${bay.id} is available again.`, priority: 'medium', target: { kind: 'bay', id: bay.id } });
+            }
         }
     }, [bays, enabled, liveDataReady, publish, resolve]);
     useEffect(() => {

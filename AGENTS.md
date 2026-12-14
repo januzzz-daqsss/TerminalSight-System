@@ -44,6 +44,8 @@ and `package.json`. The frontend is in `src`, not a second nested `app` folder.
 | Model loading, selection and adapters | `backend/detection/detection_runtime.py`, `backend/detection/detection_models.py`, `backend/detection/detection_directml.py` |
 | Isolated AMD execution and asynchronous inference | `backend/detection/detection_process.py`, `backend/cameras/camera_inference.py` |
 | Occupancy sessions and shared timers | `backend/state/occupancy.py` |
+| Stay limits, bay rules and violation alerts | `backend/state/violations.py`, `backend/state/occupancy_history.py`, `src/violations/api.ts` |
+| Alert wording (one place, draft text) | `backend/state/alert_messages.py` |
 | OCR crops, aggregation and extra destinations | `backend/ocr/ocr_worker.py`, `backend/ocr/route_recognition.py`, `backend/ocr/route_details.py`, `config/routes.json` |
 | Frontend screens and reusable components | `src/components/views`, `src/components/ui`, `src/components/layout` |
 | Shared frontend state and public display formatting | `src/App.tsx`, `src/types.ts`, `src/utils/publicDisplay.ts` |
@@ -55,8 +57,21 @@ and `package.json`. The frontend is in `src`, not a second nested `app` folder.
 - Bay occupancy uses intersection area divided by bay polygon area, with a
   threshold of 0.20. Preserve this definition when changing detection adapters.
 - Use the server's shared occupancy session and timer for all displays. The
-  current loading limit is 900 seconds; departure confirmation defaults to five
-  seconds. Brief occlusion must not immediately reset an active session.
+  maximum stay is set per vehicle type (Bus, UV Express), default 15 minutes,
+  range 1-120. It is stored in `System_Setting`, edited in Settings through
+  `/api/settings/stay-limit` (local admin token) and applied at once without a
+  restart. Departure confirmation defaults to five seconds. Brief occlusion must
+  not immediately reset an active session.
+- Bay rules live in `Parking_Slot`: Bays 1 and 10 UV Express, Bays 2-9 Bus;
+  Bays 1-5 Northbound, Bays 6-10 Southbound. A wrong vehicle type is confirmed
+  only after 10 s, 5 detection results and 80% agreement for one visit; never
+  alert from a single frame.
+- `Violation_Alert` holds at most one alert per visit and type (unique
+  `log_id`, `violation_type`). Alerts resolve on confirmed departure, become
+  `Interrupted` on a video loop, feed restart or backend restart, and are never
+  created for loop-baseline visits that have no `Occupancy_Log` row. Keep all
+  alert wording in `backend/state/alert_messages.py`; the frontend shows the
+  backend text. `audio_warning_triggered` stays 0 until spoken alerts exist.
 - OCR uses clean source-frame crops and repeated observations. Keep confirmed
   routes stable during unreadable frames and reject results from old sessions.
   Clear session-bound route information after confirmed departure or video rewind.
@@ -65,6 +80,8 @@ and `package.json`. The frontend is in `src`, not a second nested `app` folder.
 - Preserve the existing SQLite schema and CSV field names: `log_id`, `slot_id`,
   `vehicle_type_class`, `arrival_timestamp`, `departure_timestamp`, and
   `calculated_duration_minutes`. Inspect `init_db()` before schema changes.
+  `violations.migrate()` only adds tables/columns and fills empty values; keep
+  migrations additive so existing rows and edited bay rules survive restarts.
 - Preserve both public screens: `/public-view` for passengers and `/signage`
   for drivers, including their shared timers and stale-data indicators.
 
@@ -128,7 +145,10 @@ The current sample-camera polygons cover Bay 1 and Bay 6. Do not claim all ten
 bays have live detector coverage. Scrolling LED fragment aggregation has controlled
 tests; real scrolling LED footage still needs validation. Intel GPU selection is
 not implemented. Automatic visit persistence is incomplete, Analytics charts use
-demo data, and cloud synchronization is not configured.
+demo data, and cloud synchronization is not configured. Violation Logs shows
+recorded `Violation_Alert` rows; alert wording is placeholder text awaiting the
+validator, bay rules have no editing screen yet, and spoken alerts are not
+implemented (only the older browser speech for overstay in `src/App.tsx`).
 
 Read `docs/ocr-public-view.md`, `docs/detection-models.md`,
 `docs/occupancy-csv.md` and `docs/notifications.md` for feature-specific details.

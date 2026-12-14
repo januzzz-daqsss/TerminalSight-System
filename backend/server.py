@@ -17,6 +17,7 @@ from email.mime.text import MIMEText
 
 from backend.state.system_status import camera_state, snapshot
 from backend.state.occupancy import OccupancyState
+from backend.state import violations
 from backend.ocr.ocr_worker import OCRWorker, draw_sign_region
 
 from backend.paths import DATABASE_PATH, ROOT, SAMPLE_VIDEO_DIR
@@ -95,9 +96,19 @@ def init_db():
             (default_username, password_hash, salt, default_phone, default_email)
         )
 
+    # Stay limits, bay profiles and Violation_Alert: adds only, existing rows are kept.
+    violations.migrate(conn)
 
     conn.commit()
     conn.close()
+    load_runtime_settings()
+
+
+def load_runtime_settings():
+    """Apply saved limits/profiles to occupancy; alerts of visits from a previous run cannot continue."""
+    occupancy.set_limits({vehicle: minutes * 60 for vehicle, minutes in violations.load_stay_limits(DB_FILE).items()})
+    occupancy.set_profiles(violations.load_bay_profiles(DB_FILE))
+    violations.interrupt_active_alerts(DB_FILE)
 
 # Initialize the database immediately when the app starts
 # Database initialization is explicit in main() and isolated API tests.
@@ -388,7 +399,64 @@ def operational_bays():
     if camera_manager:
         return camera_manager.bay_snapshot()
     return [{**bay, 'monitored': False, 'status': 'Unmonitored', 'timeRemaining': None,
-             'route': None, 'routeDetails': [], 'sessionId': None} for bay in occupancy.snapshot()]
+             'route': None, 'routeDetails': [], 'sessionId': None, 'wrongVehicleType': False, 'alerts': []}
+            for bay in occupancy.snapshot()]
+
+
+def current_admin():
+    """Username of a valid local administrator token, otherwise None."""
+    authorization = request.headers.get('Authorization', '')
+    try:
+        if not authorization.startswith('Bearer '):
+            raise BadSignature('Missing token')
+        identity = export_tokens.loads(authorization[7:], max_age=8 * 60 * 60)
+        with closing(sqlite3.connect(DB_FILE)) as conn:
+            user = conn.execute('SELECT password_hash FROM admin_users WHERE username = ?', (identity['username'],)).fetchone()
+        if not user or not secrets.compare_digest(hashlib.sha256(user[0].encode()).hexdigest(), identity['credential_version']):
+            raise BadSignature('Credentials changed')
+        return identity['username']
+    except (BadSignature, KeyError, TypeError, sqlite3.Error):
+        return None
+
+
+@app.route('/api/settings/stay-limit', methods=['GET', 'PUT'])
+def stay_limit_settings():
+    username = current_admin()
+    if not username:
+        return jsonify(message='Please sign in again to change the maximum stay.'), 401
+    low, high = violations.STAY_MINUTES_RANGE
+    try:
+        if request.method == 'GET':
+            return jsonify(maxStayMinutes=violations.load_stay_limits(DB_FILE), minMinutes=low, maxMinutes=high)
+        try:
+            limits = violations.validate_stay_limits(request.get_json(silent=True))
+        except ValueError as error:
+            return jsonify(message=str(error)), 400
+        violations.save_stay_limits(DB_FILE, limits, username)
+    except sqlite3.Error:
+        app.logger.exception('Stay limit settings failed')
+        return jsonify(message='Unable to read or save the maximum stay. Check local storage.'), 503
+    # Takes effect at once for every display, including vehicles already parked.
+    occupancy.set_limits({vehicle: minutes * 60 for vehicle, minutes in limits.items()})
+    return jsonify(maxStayMinutes=limits, minMinutes=low, maxMinutes=high)
+
+
+@app.route('/api/violations')
+def list_violation_alerts():
+    if not current_admin():
+        return jsonify(message='Please sign in again to view violation logs.'), 401
+    try:
+        filters = violations.parse_filters(request.args)
+    except ValueError as error:
+        return jsonify(message=str(error)), 400
+    try:
+        result = violations.list_violations(DB_FILE, filters)
+    except sqlite3.Error:
+        app.logger.exception('Violation log query failed')
+        return jsonify(message='Unable to load violation logs. Please try again.'), 503
+    response = jsonify(result)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @app.route('/api/detection', methods=['GET', 'POST'])
