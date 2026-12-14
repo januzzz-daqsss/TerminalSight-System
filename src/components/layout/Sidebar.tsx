@@ -13,12 +13,14 @@ import {
     Users,
     ExternalLink,
     LogOut,
+    History,
 } from "lucide-react";
 
 export const NAV_ITEMS = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard" },
     { id: "camera", icon: Camera, label: "Camera Zones" },
     { id: "violations", icon: AlertTriangle, label: "Violation Logs" },
+    { id: "activity", icon: History, label: "Activity Logs" },
     { id: "analytics", icon: BarChart2, label: "Analytics" },
     { id: "settings", icon: Settings, label: "Settings" },
 ];

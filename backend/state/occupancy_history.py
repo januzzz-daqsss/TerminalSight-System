@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import sqlite3
 import time
 
+from backend.state import activity_log
 from backend.state.violations import VIOLATION_TYPES
 
 
@@ -48,13 +49,19 @@ class OccupancyHistory:
                 self.alerted.discard(self.active.pop(key))
             elif event in VIOLATION_TYPES:
                 # The unique (log_id, violation_type) index makes a retry harmless.
-                conn.execute('INSERT OR IGNORE INTO Violation_Alert (log_id, violation_timestamp, violation_type, '
-                             'limit_minutes, allowed_vehicle_type) VALUES (?, ?, ?, ?, ?)',
-                             (self.active[key], timestamp, event,
-                              limit_minutes if event == 'overstay' else None,
-                              allowed_vehicle_type if event == 'wrong_vehicle_type' else None))
+                inserted = conn.execute('INSERT OR IGNORE INTO Violation_Alert (log_id, violation_timestamp, violation_type, '
+                                        'limit_minutes, allowed_vehicle_type) VALUES (?, ?, ?, ?, ?)',
+                                        (self.active[key], timestamp, event,
+                                         limit_minutes if event == 'overstay' else None,
+                                         allowed_vehicle_type if event == 'wrong_vehicle_type' else None)).rowcount
                 conn.commit()
                 self.alerted.add(self.active[key])
+            if event in VIOLATION_TYPES and inserted:
+                # Only a newly created alert is logged; record() never raises and waits at most 0.2 s.
+                detail = (f'limit {limit_minutes} min' if event == 'overstay' else f'allowed {allowed_vehicle_type}')
+                activity_log.record(self.database, 'Violation alert created', 'Violations',
+                                    f"{event.replace('_', ' ').capitalize()} at {bay} ({session['vehicle_type']}, {detail}), "
+                                    f"visit {self.active[key]}.", timeout=.2)
 
     @staticmethod
     def _resolve(conn, log_id, status, timestamp):

@@ -4,7 +4,8 @@ import threading
 import math
 import csv
 import io
-from flask import Flask, jsonify, Response, request
+import json
+from flask import Flask, jsonify, Response, request, g
 from flask_cors import CORS
 from contextlib import closing
 from itsdangerous import URLSafeTimedSerializer, BadSignature
@@ -18,6 +19,7 @@ from email.mime.text import MIMEText
 from backend.state.system_status import camera_state, snapshot
 from backend.state.occupancy import OccupancyState
 from backend.state import violations
+from backend.state import activity_log
 from backend.ocr.ocr_worker import OCRWorker, draw_sign_region
 
 from backend.paths import DATABASE_PATH, ROOT, SAMPLE_VIDEO_DIR
@@ -98,10 +100,17 @@ def init_db():
 
     # Stay limits, bay profiles and Violation_Alert: adds only, existing rows are kept.
     violations.migrate(conn)
+    # Append-only audit trail: adds a table and triggers only.
+    activity_log.migrate(conn)
 
     conn.commit()
     conn.close()
     load_runtime_settings()
+
+
+def audit(action, module, description='', status='Success', user=None):
+    """Append to Activity_Log; never raises. user=None records an automatic system event."""
+    activity_log.record(DB_FILE, action, module, description, status, user)
 
 
 def load_runtime_settings():
@@ -431,11 +440,17 @@ def stay_limit_settings():
         try:
             limits = violations.validate_stay_limits(request.get_json(silent=True))
         except ValueError as error:
+            audit('Stay limit change', 'Settings', f'Rejected: {error}', 'Failed', username)
             return jsonify(message=str(error)), 400
+        previous = violations.load_stay_limits(DB_FILE)
         violations.save_stay_limits(DB_FILE, limits, username)
     except sqlite3.Error:
         app.logger.exception('Stay limit settings failed')
+        if request.method == 'PUT':
+            audit('Stay limit change', 'Settings', 'Could not save to local storage.', 'Failed', username)
         return jsonify(message='Unable to read or save the maximum stay. Check local storage.'), 503
+    audit('Stay limit change', 'Settings', 'Maximum stay: ' + ', '.join(
+        f'{vehicle} {previous[vehicle]} -> {minutes} min' for vehicle, minutes in limits.items()), 'Success', username)
     # Takes effect at once for every display, including vehicles already parked.
     occupancy.set_limits({vehicle: minutes * 60 for vehicle, minutes in limits.items()})
     return jsonify(maxStayMinutes=limits, minMinutes=low, maxMinutes=high)
@@ -459,6 +474,54 @@ def list_violation_alerts():
     return response
 
 
+@app.route('/api/activity-logs')
+def list_activity_logs():
+    """Read-only audit trail, newest first. There is no route that edits or deletes entries."""
+    if not current_admin():
+        return jsonify(message='Please sign in again to view activity logs.'), 401
+    try:
+        filters = activity_log.parse_filters(request.args)
+    except ValueError as error:
+        return jsonify(message=str(error)), 400
+    try:
+        result = activity_log.list_logs(DB_FILE, filters)
+    except sqlite3.Error:
+        app.logger.exception('Activity log query failed')
+        return jsonify(message='Unable to load activity logs. Please try again.'), 503
+    response = jsonify(result)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
+# Browser-only actions the server cannot see by itself. Fixed wording; nothing free-form is stored.
+CLIENT_EVENTS = {'violation_export': ('Violation CSV exported', 'Reports')}
+
+
+@app.route('/api/activity-logs/events', methods=['POST'])
+def record_client_event():
+    username = current_admin()
+    if not username:
+        return jsonify(message='Please sign in again.'), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get('event') not in CLIENT_EVENTS:
+        return jsonify(message='Unknown event.'), 400
+    rows = data.get('rows')
+    action, module = CLIENT_EVENTS[data['event']]
+    description = f'{rows} rows exported' if type(rows) is int and 0 <= rows <= 1_000_000 else ''
+    audit(action, module, description, 'Success', username)
+    return jsonify(success=True)
+
+
+@app.route('/api/logout', methods=['POST'])
+def logout():
+    """Record the sign-out. Tokens are stateless, so the browser discards its token itself."""
+    username = current_admin()
+    if not username:
+        return jsonify(message='Not signed in.'), 401
+    audit('Logout', 'Authentication', 'Signed out of the admin console.', 'Success', username)
+    return jsonify(success=True)
+
+
 @app.route('/api/detection', methods=['GET', 'POST'])
 def detection_settings():
     authorization = request.headers.get('Authorization', '')
@@ -480,12 +543,17 @@ def detection_settings():
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get('model'), str) or not isinstance(data.get('device'), str):
         return jsonify(message='Choose an algorithm and device.'), 400
+    choice = f"model {data['model'][:40]} on device {data['device'][:40]}"
     try:
-        return jsonify(runtime.switch(data['model'], data['device']))
+        result = runtime.switch(data['model'], data['device'])
+        audit('Detection settings change', 'Detection', f'Switched to {choice}.', 'Success', identity['username'])
+        return jsonify(result)
     except ValueError as error:
+        audit('Detection settings change', 'Detection', f'Rejected {choice}: {error}', 'Failed', identity['username'])
         return jsonify(message=str(error)), 400
     except Exception:
         app.logger.exception('Detection model switch failed')
+        audit('Detection settings change', 'Detection', f'Could not load {choice}.', 'Failed', identity['username'])
         return jsonify(message=runtime.error or 'Unable to load model; check server logs.', status=runtime.status()), 503
 
 @app.route('/api/export/csv', methods=['GET'])
@@ -539,6 +607,7 @@ def export_occupancy_csv():
             return "'" + value
         return value
     writer.writerows([safe_cell(value) for value in row] for row in logs)
+    audit('Occupancy CSV exported', 'Reports', f'{len(logs)} rows exported', 'Success', identity['username'])
 
     response = Response(csv_buffer.getvalue(), mimetype="text/csv")
     response.headers["Content-Disposition"] = (
@@ -572,7 +641,10 @@ def login():
     user = cursor.fetchone()
     conn.close()
 
+    # Only the typed username is logged, never the password.
+    failed = 'Sign-in rejected: unknown username or wrong password.'
     if not user:
+        audit('Login', 'Authentication', failed, 'Failed', str(username))
         return jsonify({"success": False, "message": "Invalid username or password"}), 401
 
     stored_hash, user_salt, phone_number = user
@@ -581,6 +653,7 @@ def login():
     attempted_hash = hash_password(password, user_salt)
 
     if attempted_hash == stored_hash:
+        audit('Login', 'Authentication', 'Signed in to the admin console.', 'Success', username)
         return jsonify({
             "success": True,
             "message": "Login successful",
@@ -591,6 +664,7 @@ def login():
             }
         })
     else:
+        audit('Login', 'Authentication', failed, 'Failed', username)
         return jsonify({"success": False, "message": "Invalid username or password"}), 401
 
 @app.route('/api/update_account', methods=['POST', 'OPTIONS'])
@@ -619,14 +693,17 @@ def update_account():
     user_id, stored_hash, user_salt = user
     attempted_hash = hash_password(old_password, user_salt)
 
+    action = 'Password change' if new_password else 'Account update'
     if attempted_hash != stored_hash:
         conn.close()
+        audit(action, 'Authentication', 'Rejected: incorrect current password.', 'Failed', current_username)
         return jsonify({"success": False, "message": "Incorrect current password"}), 401
 
     # Validation logic (Server-side defense)
     if new_password:
         if len(new_password) < 12 or not any(c.islower() for c in new_password) or not any(c.isupper() for c in new_password) or not any(c.isdigit() for c in new_password) or not any(c in "@#$%^&*()_+-=[]{}|;:',.<>/?" for c in new_password):
             conn.close()
+            audit(action, 'Authentication', 'Rejected: new password does not meet the policy.', 'Failed', current_username)
             return jsonify({"success": False, "message": "Password does not meet strict criteria"}), 400
 
     # Update logic
@@ -643,9 +720,14 @@ def update_account():
 
         conn.commit()
         conn.close()
+        changes = (['password changed'] if new_password else []) + (
+            [f'username changed from {current_username} to {final_username}'] if final_username != current_username else [])
+        audit(action, 'Authentication', ('Account updated: ' + ', '.join(changes) + '.') if changes else 'Account saved with no changes.',
+              'Success', final_username)
         return jsonify({"success": True, "message": "Account updated successfully", "new_username": final_username})
     except sqlite3.IntegrityError:
         conn.close()
+        audit(action, 'Authentication', 'Rejected: username already taken.', 'Failed', current_username)
         return jsonify({"success": False, "message": "Username already taken"}), 400
 
 @app.route('/api/request_otp', methods=['POST', 'OPTIONS'])
@@ -665,13 +747,17 @@ def request_otp():
     user = cursor.fetchone()
     conn.close()
 
+    # The reset code is never logged. An unknown email is logged without storing the address.
+    action = 'Password reset requested'
     if not user:
+        audit(action, 'Authentication', 'Rejected: no administrator account uses that email address.', 'Failed')
         return jsonify({"success": False, "message": "No administrator found with that email address."}), 404
 
     username, email = user
     recovery = "Ask the system administrator to reset the password on the terminal PC."
 
     if not SMTP_APP_PASSWORD:
+        audit(action, 'Authentication', 'Failed: reset email is not configured on this terminal.', 'Failed', username)
         return jsonify({"success": False, "message": f"Password reset email is not configured on this terminal. {recovery}"}), 503
 
     # Generate 6-digit OTP. It is only ever sent by email, never returned to the browser.
@@ -680,11 +766,13 @@ def request_otp():
         send_otp_email(email, otp)
     except Exception as error:
         app.logger.warning("Password reset email failed: %s: %s", type(error).__name__, error)
+        audit(action, 'Authentication', 'Failed: the reset email could not be sent.', 'Failed', username)
         return jsonify({"success": False, "message": f"Could not send the reset email. Email reset needs an internet connection. {recovery}"}), 503
 
     # Store the OTP only after the email was accepted, with a 5-minute expiration.
     with otp_lock:
         active_otps[username] = {"otp": otp, "expires": time.time() + OTP_TTL_SECONDS, "attempts": 0}
+    audit(action, 'Authentication', 'Reset code sent by email (valid for 5 minutes).', 'Success', username)
 
     return jsonify({"success": True, "message": f"A 6-digit code was sent to {email}.", "username": username})
 
@@ -704,31 +792,40 @@ def reset_password():
     # Check the OTP, validate the password, save it and consume the OTP under one lock, so two
     # requests with the same correct code cannot both reset the password. Wrong guesses are
     # limited, then the code is cancelled; a weak password leaves the code valid for a retry.
+    # The log entry is written after the lock is released; it never contains the code or password.
+    def rejected(message, reason):
+        audit('Password reset', 'Authentication', f'Rejected: {reason}.', 'Failed', str(username))
+        return jsonify({"success": False, "message": message}), 400
+
     with otp_lock:
         otp_data = active_otps.get(username)
+        outcome = None
         if otp_data is None:
-            return jsonify({"success": False, "message": "No active OTP request found."}), 400
-        if time.time() > otp_data["expires"]:
+            outcome = ("No active OTP request found.", 'no active reset code')
+        elif time.time() > otp_data["expires"]:
             del active_otps[username]
-            return jsonify({"success": False, "message": "OTP has expired."}), 400
-        if not secrets.compare_digest(otp_data["otp"].encode(), str(otp).encode()):
+            outcome = ("OTP has expired.", 'reset code expired')
+        elif not secrets.compare_digest(otp_data["otp"].encode(), str(otp).encode()):
             otp_data["attempts"] += 1
             if otp_data["attempts"] >= OTP_MAX_ATTEMPTS:
                 del active_otps[username]
-                return jsonify({"success": False, "message": "Too many incorrect codes. Request a new code."}), 400
-            return jsonify({"success": False, "message": "Invalid OTP code."}), 400
-
+                outcome = ("Too many incorrect codes. Request a new code.", 'too many incorrect codes, code cancelled')
+            else:
+                outcome = ("Invalid OTP code.", 'incorrect reset code')
         # Validate strict password criteria (the code stays valid if this fails)
-        if not isinstance(new_password, str) or not password_meets_policy(new_password):
-            return jsonify({"success": False, "message": "Password does not meet strict criteria."}), 400
+        elif not isinstance(new_password, str) or not password_meets_policy(new_password):
+            outcome = ("Password does not meet strict criteria.", 'new password does not meet the policy')
+        else:
+            # Reset the password, then consume the OTP; a failed write leaves the code usable.
+            new_salt = secrets.token_hex(16)
+            new_hash = hash_password(new_password, new_salt)
+            with closing(sqlite3.connect(DB_FILE)) as conn, conn:
+                conn.execute("UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?", (new_hash, new_salt, username))
+            del active_otps[username]
 
-        # Reset the password, then consume the OTP; a failed write leaves the code usable.
-        new_salt = secrets.token_hex(16)
-        new_hash = hash_password(new_password, new_salt)
-        with closing(sqlite3.connect(DB_FILE)) as conn, conn:
-            conn.execute("UPDATE admin_users SET password_hash = ?, salt = ? WHERE username = ?", (new_hash, new_salt, username))
-        del active_otps[username]
-
+    if outcome:
+        return rejected(*outcome)
+    audit('Password reset', 'Authentication', 'Password reset with an emailed code.', 'Success', username)
     return jsonify({"success": True, "message": "Password has been securely reset!"})
 
 @app.route('/api/bay6/timer')
@@ -777,6 +874,77 @@ app.register_blueprint(create_integrated_blueprint(authorize_feed_configuration,
 
 from backend.cameras.operational import CameraManager, create_operational_blueprint
 app.register_blueprint(create_operational_blueprint(authorize_feed_configuration, lambda: camera_manager))
+
+
+# --- ACTIVITY LOG FOR CAMERA CONFIGURATION (blueprints stay unchanged) ---
+FEED_ENDPOINT = 'camera_feed_config.feeds'
+DISPLAY_ENDPOINT = 'camera_feed_config.legacy_display'
+CONTROL_ENDPOINT = 'operational_cameras.control'
+
+
+def _stored_feed(feed_id):
+    """The saved configuration of one feed, read-only; None if unavailable."""
+    from pathlib import Path
+    path = Path(app.config['CAMERA_FEEDS_DATABASE']).resolve()
+    if not path.exists():
+        return None
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=2)) as conn:
+        row = conn.execute('SELECT configuration FROM feeds WHERE id = ?', (feed_id,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+@app.before_request
+def remember_feed_before_change():
+    # Keep the old name/ROI so an edit or delete can be described after it happens.
+    if request.endpoint == FEED_ENDPOINT and request.method in ('PATCH', 'DELETE'):
+        try:
+            g.feed_before = _stored_feed((request.view_args or {}).get('feed_id'))
+        except Exception:
+            g.feed_before = None
+
+
+@app.after_request
+def log_camera_configuration(response):
+    try:
+        method, endpoint = request.method, request.endpoint
+        tracked = (endpoint == FEED_ENDPOINT and method in ('POST', 'PATCH', 'DELETE')) or \
+                  (endpoint == DISPLAY_ENDPOINT and method == 'PATCH') or (endpoint == CONTROL_ENDPOINT and method == 'POST')
+        if not tracked or response.status_code == 401:
+            return response
+        username = current_admin()
+        if not username:
+            return response
+        status = 'Success' if response.status_code < 400 else 'Failed'
+        body = request.get_json(silent=True)
+        body = body if isinstance(body, dict) else {}
+        before = getattr(g, 'feed_before', None) or {}
+
+        def name(value):
+            return str(value)[:80] if value else 'unnamed'
+
+        suffix = '' if status == 'Success' else f' (HTTP {response.status_code})'
+        if endpoint == FEED_ENDPOINT:
+            if method == 'POST':
+                audit('Camera feed added', 'Cameras', f"Feed '{name(body.get('name'))}' added{suffix}.", status, username)
+            elif method == 'DELETE':
+                audit('Camera feed deleted', 'Cameras', f"Feed '{name(before.get('name'))}' deleted{suffix}.", status, username)
+            else:
+                audit('Camera feed edited', 'Cameras', f"Feed '{name(body.get('name') or before.get('name'))}' edited{suffix}.",
+                      status, username)
+                if status == 'Success' and before and before.get('roiId') != body.get('roiId'):
+                    audit('ROI mapping changed', 'Cameras',
+                          f"Feed '{name(body.get('name'))}': ROI {name(before.get('roiId'))} -> {name(body.get('roiId'))}.",
+                          'Success', username)
+        elif endpoint == DISPLAY_ENDPOINT:
+            camera = (request.view_args or {}).get('camera_id')
+            audit('Camera display edited', 'Cameras', f'Display card {camera} edited{suffix}.', status, username)
+        else:
+            camera = str((request.view_args or {}).get('identifier'))[:80]
+            audit('Camera feed control', 'Cameras', f"{name(body.get('action'))} requested for camera {camera}{suffix}.",
+                  status, username)
+    except Exception:
+        app.logger.exception('Camera activity logging failed; the request itself is unaffected')
+    return response
 
 
 def main():

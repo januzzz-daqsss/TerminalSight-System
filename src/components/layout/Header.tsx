@@ -2,8 +2,8 @@
 import { AlertTriangle, MapPin, Bell, Check } from 'lucide-react';
 import type { Notice } from '../../notifications/model';
 
-export function Header({ clock, date, notices, markRead, markAllRead, inspect }: {
-    clock: string; date: string; notices: Notice[];
+export function Header({ title, clock, date, notices, markRead, markAllRead, inspect }: {
+    title: string; clock: string; date: string; notices: Notice[];
     markRead: (id: string) => void; markAllRead: () => void; inspect: (notice: Notice) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -18,7 +18,7 @@ export function Header({ clock, date, notices, markRead, markAllRead, inspect }:
         return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', key); };
     }, [open]);
     return <header className="relative z-50 flex h-16 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-6 shadow-sm">
-        <div className="flex-1"><h1 className="text-base font-bold leading-tight text-slate-800">Terminal Overview</h1><p className="flex items-center gap-1 text-[11px] text-slate-400"><MapPin size={10} />Panabo City Bus Terminal</p></div>
+        <div className="flex-1"><h1 className="text-base font-bold leading-tight text-slate-800">{title}</h1><p className="flex items-center gap-1 text-[11px] text-slate-400"><MapPin size={10} />Panabo City Bus Terminal</p></div>
         <div className="hidden flex-col items-end md:flex"><span className="font-mono text-sm font-bold text-slate-800">{clock}</span><span className="text-[11px] text-slate-400">{date}</span></div>
         <div ref={panel} className="relative">
             <button ref={bell} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} aria-controls="notification-list" onClick={() => setOpen(!open)} className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100">

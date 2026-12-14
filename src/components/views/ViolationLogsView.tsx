@@ -26,6 +26,7 @@ import {
 } from "../../violations/api";
 import type { AlertStatus, ViolationFilters, ViolationRecord } from "../../violations/api";
 import type { ViolationType } from "../../types";
+import { logViolationExport } from "../../activity/api";
 
 // Recorded Violation_Alert rows from the local terminal database (GET /api/violations).
 
@@ -153,6 +154,7 @@ export function ViolationLogsView() {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
+        logViolationExport(sortedLogs.length);
     };
 
     return (

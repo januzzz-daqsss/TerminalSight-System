@@ -10,16 +10,18 @@ import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Bay } from "./types";
 import { initialBays } from "./mockData";
 import { formatClock, formatDate } from "./utils/helpers";
-import { Sidebar } from "./components/layout/Sidebar";
+import { Sidebar, NAV_ITEMS } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
 import { AdminLogin } from "./components/views/AdminLogin";
 import { PublicSignageView } from "./components/views/PublicSignageView";
 import { DashboardView } from "./components/views/DashboardView";
+import { logLogout } from "./activity/api";
 
 // Heavy secondary views load on first open, keeping login and public screens fast.
 const AnalyticsView = lazy(() => import("./components/views/AnalyticsView").then(m => ({ default: m.AnalyticsView })));
 const CameraZonesView = lazy(() => import("./components/views/CameraZonesView").then(m => ({ default: m.CameraZonesView })));
 const ViolationLogsView = lazy(() => import("./components/views/ViolationLogsView").then(m => ({ default: m.ViolationLogsView })));
+const ActivityLogsView = lazy(() => import("./components/views/ActivityLogsView").then(m => ({ default: m.ActivityLogsView })));
 const SettingsView = lazy(() => import("./components/views/SettingsView").then(m => ({ default: m.SettingsView })));
 
 export default function App() {
@@ -152,14 +154,18 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                 onLogout={() => {
                     if (hostedLogout) { hostedLogout(); return; }
                     if (DEMO_MODE) { window.location.replace('/'); return; }
-                    sessionStorage.removeItem("terminalsight-export-token");
-                    setIsAuthenticated(false);
+                    // Record the sign-out first (best effort, at most a few seconds); logout always completes.
+                    void logLogout().finally(() => {
+                        sessionStorage.removeItem("terminalsight-export-token");
+                        setIsAuthenticated(false);
+                    });
                 }}
             />
 
             {/* Right panel */}
             <div className="flex flex-col flex-1 min-w-0">
                 <Header
+                    title={activeTab === "dashboard" ? "Terminal Overview" : NAV_ITEMS.find(item => item.id === activeTab)?.label ?? "Terminal Overview"}
                     clock={formatClock(now)}
                     date={formatDate(now)}
                     notices={notifications.notices}
@@ -182,6 +188,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     {activeTab === "analytics" && <AnalyticsView />}
                     {activeTab === "camera" && <CameraZonesView canConfigure={access.canOperateTerminal} health={notifications.system.cameras} localOnline={notifications.system.local === "Online"} focusedCamera={focusTarget?.target.kind === "camera" ? focusTarget.target.id : undefined} />}
                     {activeTab === "violations" && <ViolationLogsView />}
+                    {activeTab === "activity" && <ActivityLogsView />}
                     {activeTab === "settings" && (DEMO_MODE ? <><p className="text-sm font-semibold text-amber-800">Settings are read-only in this hosted demonstration.</p><fieldset disabled className="min-w-0"><SettingsView /></fieldset></> : <SettingsView />)}
                     </Suspense>
                 </main>
