@@ -6,6 +6,10 @@ import { formatTimer } from "../../utils/helpers";
 import { BayCard } from "../ui/BayCard";
 import { SampleCoverageNotice } from "../ui/SampleCoverageNotice";
 import { isSampleMonitoredBay } from "../../utils/monitoringCoverage";
+import { lazy, Suspense } from "react";
+
+// Hosted build only: recorded-data summary; local builds never load this chunk.
+const HostedSnapshotSummary = lazy(() => import("../../hosted/HostedSnapshotSummary").then(m => ({ default: m.HostedSnapshotSummary })));
 
 // Demonstration entries; these are not a recorded detection history.
 
@@ -225,6 +229,7 @@ export function DashboardView({ bays, focusedBay }: { bays: Bay[]; focusedBay?: 
 
     return (
         <div className="flex flex-col gap-5">
+            {DEMO_MODE && <Suspense fallback={null}><HostedSnapshotSummary /></Suspense>}
             <SampleCoverageNotice />
             {/* Stats bar */}
             <div className="space-y-2">

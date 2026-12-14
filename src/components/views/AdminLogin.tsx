@@ -168,7 +168,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                     <section aria-label="Explore the read-only demonstration" className="space-y-5">
                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
                             <h2 className="font-bold text-slate-800">Hosted demonstration</h2>
-                            <p className="mt-2">Explore TerminalSight using clearly labeled sample data. No account is needed. This read-only preview has no live camera, database or terminal connection.</p>
+                            <p className="mt-2">Explore TerminalSight with a clearly labeled, read-only snapshot of recorded terminal data. No account is needed. This preview has no live camera, database or terminal connection.</p>
                             <p className="mt-2">Local terminal administration remains available on the local system.</p>
                         </div>
                         <button type="button" onClick={onExploreDemo} disabled={!onExploreDemo}

@@ -31,7 +31,7 @@ test('hosted root shows administrator login and a secondary direct demo link', (
     assert.ok(html.includes('Forgot password?'));
     assert.match(html, /<a[^>]*href="\/demo"[^>]*>[\s\S]*?Explore Demo Mode/);
     assert.ok(html.indexOf('Explore Demo Mode') > html.indexOf('</form>'));
-    assert.ok(html.includes('Read-only sample data with no live terminal operations'));
+    assert.ok(html.includes('Read-only recorded-data snapshot with no live terminal operations'));
     assert.ok(!html.includes('2D Spatial Terminal Map'));
 });
 
@@ -67,15 +67,47 @@ test('camera page has no stream and no enabled terminal configuration', async ()
     for (const button of html.matchAll(/<button\b([^>]*)>/g)) assert.ok(button[1].includes('disabled'));
 });
 
-test('analytics, violation examples and read-only settings render', async () => {
-    for (const name of ['AnalyticsView', 'ViolationLogsView', 'SettingsView']) {
+test('violation logs and read-only settings render', async () => {
+    for (const name of ['ViolationLogsView', 'SettingsView']) {
         const module = await server.ssrLoadModule(`/src/components/views/${name}.tsx`);
         const content = createElement(module[name]);
         const html = renderToStaticMarkup(name === 'SettingsView' ? createElement('fieldset', { disabled: true }, content) : content);
         assert.ok(html.length > 1000);
         if (name === 'SettingsView') assert.ok(html.includes('<fieldset disabled=""'));
-        if (name === 'AnalyticsView') assert.match(html, /<button[^>]*disabled[^>]*>[\s\S]*?Export Saved Occupancy Records/);
+        if (name === 'ViolationLogsView') assert.ok(html.includes('Recorded data from the terminal system'));
     }
+});
+
+test('hosted analytics and dashboard summary show the labeled recorded-data snapshot', async () => {
+    const hosted = await server.ssrLoadModule('/src/hosted/snapshot.ts');
+    const snapshot = await hosted.loadHostedSnapshot();
+    const label = hosted.snapshotLabel(snapshot);
+    assert.match(label, /^Recorded data from the terminal system, snapshot taken \w+ \d+, \d{4}/);
+    const { HostedAnalyticsView } = await server.ssrLoadModule('/src/hosted/HostedAnalyticsView.tsx');
+    const analytics = renderToStaticMarkup(createElement(HostedAnalyticsView, { initial: snapshot }));
+    assert.ok(analytics.includes(label));
+    assert.ok(analytics.includes('Download Occupancy Logs (CSV'));
+    assert.ok(analytics.includes('Download Violations (CSV'));
+    assert.ok(!analytics.includes('Sample'));
+    for (const button of analytics.matchAll(/<button\b([^>]*)>/g)) assert.ok(!button[1].includes('disabled'));
+    const { HostedSnapshotSummary } = await server.ssrLoadModule('/src/hosted/HostedSnapshotSummary.tsx');
+    const summary = renderToStaticMarkup(createElement(HostedSnapshotSummary, { initial: snapshot }));
+    assert.ok(summary.includes(label));
+    assert.ok(summary.includes(String(snapshot.summary.totalVisits)));
+});
+
+test('snapshot holds no account data and its CSV matches the local columns and escaping', async () => {
+    const hosted = await server.ssrLoadModule('/src/hosted/snapshot.ts');
+    const snapshot = await hosted.loadHostedSnapshot();
+    const text = JSON.stringify(snapshot);
+    assert.doesNotMatch(text, /"(?:username|user|email|phone_number|password_hash|salt|updated_by)"/i);
+    assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.]+/);
+    assert.equal(snapshot.summary.totalVisits, snapshot.occupancy.length);
+    const csv = hosted.occupancyCsv([{ logId: 1, slotId: '=HYPERLINK("x")', bay: 2, vehicleType: 'Bus',
+        arrival: '2026-12-01T00:00:00+00:00', departure: null, durationMinutes: 1.5 }]);
+    const [header, row] = csv.split('\n');
+    assert.equal(header, 'log_id,slot_id,vehicle_type_class,arrival_timestamp,departure_timestamp,calculated_duration_minutes,slot_number');
+    assert.equal(row, '"1","\'=HYPERLINK(""x"")","Bus","2026-12-01T00:00:00+00:00","","1.5","2"');
 });
 
 test('demo excludes public assets; normal builds retain local mode; SPA routes configured', async () => {
@@ -111,6 +143,10 @@ test('normal local build retains administrator login without demo access', async
         assert.ok(html.includes('Log In'));
         assert.ok(html.includes('Forgot password?'));
         assert.ok(!html.includes('Explore Demo'));
+        const { AnalyticsView } = await localServer.ssrLoadModule('/src/components/views/AnalyticsView.tsx');
+        const analytics = renderToStaticMarkup(createElement(AnalyticsView));
+        assert.match(analytics, /<button(?![^>]*\sdisabled="")[^>]*>[\s\S]*?Export Saved Occupancy Records/);
+        assert.ok(!analytics.includes('Recorded data from the terminal system'));
     } finally { await localServer.close(); }
 });
 

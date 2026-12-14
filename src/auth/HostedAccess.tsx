@@ -65,7 +65,7 @@ export function HostedAccess({ children }: { children: (logout: () => void) => R
             <MonitorSmartphone aria-hidden="true" className="mx-auto text-emerald-600" size={44} />
             <h1 id="hosted-title" className="text-center text-2xl font-bold text-slate-800">TerminalSight</h1>
             <h2 className="text-center font-semibold text-emerald-700">{view === 'password' ? 'Set your password' : view === 'forgot' ? 'Reset your password' : 'Hosted administrator sign-in'}</h2>
-            <p className="text-sm text-slate-600">Hosted access uses sample data. Live cameras and terminal controls are available only on the local system.</p>
+            <p className="text-sm text-slate-600">Hosted access shows a read-only snapshot of recorded data. Live cameras and terminal controls are available only on the local system.</p>
             {view === 'password' && <p role="note" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Save your password before refreshing or closing this page. Your session is kept only in this tab's memory; if interrupted, you may need to request a new recovery link. If an invitation cannot be used, contact your administrator for a new invitation.</p>}
             {!client && <p role="status">Hosted sign-in is not configured yet. Explore Demo remains available.</p>}
             {(checking || view === 'callback') && <p role="status">Verifying access…</p>}
@@ -91,7 +91,7 @@ export function HostedAccess({ children }: { children: (logout: () => void) => R
                 <a href="/demo" aria-describedby="demo-description" className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
                     Explore Demo Mode <ArrowRight size={18} aria-hidden="true" />
                 </a>
-                <p id="demo-description" className="text-center text-xs leading-relaxed text-slate-500">No sign-in required. Read-only sample data with no live terminal operations.</p>
+                <p id="demo-description" className="text-center text-xs leading-relaxed text-slate-500">No sign-in required. Read-only recorded-data snapshot with no live terminal operations.</p>
             </div>
         </section>
     </main>;

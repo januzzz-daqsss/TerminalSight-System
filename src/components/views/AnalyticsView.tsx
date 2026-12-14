@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../../demo';
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { AnalyticsPrintReport } from "../reports/AnalyticsPrintReport";
 import {
@@ -171,7 +171,15 @@ const MOCK_DATA_SETS = {
     },
 };
 
+// The hosted build shows the recorded-data snapshot instead; local builds never load that chunk.
+const HostedAnalyticsView = lazy(() => import("../../hosted/HostedAnalyticsView").then(m => ({ default: m.HostedAnalyticsView })));
+
 export function AnalyticsView() {
+    if (DEMO_MODE) return <Suspense fallback={<p className="text-sm text-slate-500">Loading recorded data...</p>}><HostedAnalyticsView /></Suspense>;
+    return <LocalAnalyticsView />;
+}
+
+function LocalAnalyticsView() {
     const [dateRange, setDateRange] = useState<
         "Today" | "Last 7 Days" | "This Month"
     >("Today");

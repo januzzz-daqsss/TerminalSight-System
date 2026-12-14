@@ -6,6 +6,15 @@ Mode** opens the anonymous sample dashboard at `/demo`. See
 [hosted authentication](hosted-authentication.md) for preview setup and limits.
 The deployment findings below are historical records from the original demo setup.
 
+**Recorded-data snapshot (14 Dec 2026).** In the hosted build, Analytics, Violation
+Logs and the dashboard summary read `src/hosted/hosted-snapshot.json` instead of
+sample values, labeled "Recorded data from the terminal system, snapshot taken
+<date>", with occupancy and violation CSV downloads. Refresh it on the terminal PC
+before a hosted build with `.\.venv\Scripts\python.exe -B scripts\export_hosted_snapshot.py`
+(opens `terminalsight.db` read-only; exports no accounts, emails or activity logs),
+then commit the JSON. The bay map, timers and public screens remain fixed examples.
+Local `npm run dev`, `npm run build` and `npm run local` never load the snapshot.
+
 This is a clearly labeled, static demonstration. It needs no Flask server,
 database, camera, login credentials, Supabase, or cloud synchronization. The
 hosted entry offers **Explore Demo**, which opens a separate visitor state, not

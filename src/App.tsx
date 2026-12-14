@@ -201,7 +201,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     inspect={inspectNotice}
                 />
 
-                {hostedLogout && <p role="status" className="px-5 py-2 bg-emerald-50 text-emerald-900">Hosted administrator · Sample data only · No live terminal synchronization</p>}
+                {hostedLogout && <p role="status" className="px-5 py-2 bg-emerald-50 text-emerald-900">Hosted administrator · Recorded-data snapshot (read-only) · No live terminal synchronization</p>}
                 {DEMO_MODE && <aside role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900"><strong>Hosted demonstration.</strong> {DEMO_DESCRIPTION}</aside>}
                 {notifications.banners[0] && <div className="relative z-40 flex shrink-0 justify-center px-5 pt-3 print:hidden"><NotificationBanner key={notifications.banners[0].id} notice={notifications.banners[0]} dismiss={notifications.dismiss} inspect={inspectNotice} /></div>}
                 {showSystem && <SystemDetails system={notifications.system} close={closeSystem} testNotification={notifications.testNotification} />}

@@ -68,6 +68,7 @@ export function ViolationLogsView() {
     const [loading, setLoading] = useState(!DEMO_MODE);
     const [error, setError] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const [snapshotNote, setSnapshotNote] = useState("");
 
     const itemsPerPage = 10;
 
@@ -80,7 +81,27 @@ export function ViolationLogsView() {
     }), [zoneFilter, vehicleFilter, statusFilter, typeFilter]);
 
     useEffect(() => {
-        if (DEMO_MODE) return;
+        if (DEMO_MODE) {
+            // Hosted build: recorded-data snapshot, filtered in the browser. No backend calls.
+            let stopped = false;
+            setLoading(true);
+            import("../../hosted/snapshot").then(async (hosted) => {
+                const snapshot = await hosted.loadHostedSnapshot();
+                if (stopped) return;
+                setSnapshotNote(hosted.snapshotLabel(snapshot));
+                setLogs(snapshot.violations.filter((log) =>
+                    (!filters.direction || log.direction === filters.direction)
+                    && (!filters.vehicle_type || log.vehicleType === filters.vehicle_type)
+                    && (!filters.status || log.status === filters.status)
+                    && (!filters.type || log.violationType === filters.type)));
+                setError("");
+            }).catch(() => {
+                if (!stopped) setError("The recorded-data snapshot could not be loaded.");
+            }).finally(() => {
+                if (!stopped) setLoading(false);
+            });
+            return () => { stopped = true; };
+        }
         let stopped = false;
         let timer: ReturnType<typeof setTimeout>;
         let controller: AbortController;
@@ -149,12 +170,12 @@ export function ViolationLogsView() {
         const link = document.createElement("a");
         const dateStr = new Date().toISOString().split("T")[0];
         link.href = url;
-        link.setAttribute("download", `TerminalSight_ViolationLogs_${dateStr}.csv`);
+        link.setAttribute("download", DEMO_MODE ? `TerminalSight_RecordedViolations_${dateStr}.csv` : `TerminalSight_ViolationLogs_${dateStr}.csv`);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        logViolationExport(sortedLogs.length);
+        if (!DEMO_MODE) logViolationExport(sortedLogs.length);
     };
 
     return (
@@ -189,9 +210,9 @@ export function ViolationLogsView() {
                 </div>
 
                 {DEMO_MODE && (
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 print:break-inside-avoid">
-                        <p className="font-semibold text-slate-800">Not available in the hosted demonstration</p>
-                        <p>Violation records are stored only in the local database on the terminal PC.</p>
+                    <div role="note" className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 print:break-inside-avoid">
+                        <p className="font-semibold">{snapshotNote || "Recorded data from the terminal system"}</p>
+                        <p>Read-only copy of the saved violation alerts. It does not update live; new alerts appear only on the terminal PC.</p>
                     </div>
                 )}
                 {error && (
@@ -296,7 +317,10 @@ export function ViolationLogsView() {
                         {currentLogs.length === 0 && (
                             <tr>
                                 <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
-                                    {loading ? "Loading violation records..." : "No violation records match these filters."}
+                                    {loading ? "Loading violation records..."
+                                        : DEMO_MODE && logs.length === 0 && !filters.direction && !filters.vehicle_type && !filters.status && !filters.type
+                                            ? "No violation alerts were recorded when this snapshot was taken."
+                                            : "No violation records match these filters."}
                                 </td>
                             </tr>
                         )}
