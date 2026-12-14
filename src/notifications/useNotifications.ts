@@ -1,16 +1,41 @@
 import { DEMO_MODE } from '../demo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bay } from '../types';
-import { BAY_ALERT_TYPES, bayAlertNotices, bayAlertPrefix, cloudEvents, EventGate, initialSystem } from './model';
+import { activityNotice, BAY_ALERT_TYPES, bayAlertNotices, bayAlertPrefix, cloudEvents, EventGate, initialSystem } from './model';
 import type { Notice, NoticeInput, SystemStatus } from './model';
+import { fetchActivityLogs } from '../activity/api';
 
+// Notices and their read/unread state survive reloads and browser restarts (localStorage).
+// The "ongoing issue" set stays per tab (sessionStorage), so a new session re-announces open issues.
 const STORAGE = 'terminalsight-notifications-v1';
+const NOTICES = 'terminalsight-notices-v2';
+const ACTIVITY_SEEN = 'terminalsight-activity-seen-v1';
+const ACTIVITY_POLL_MS = 5000;
+
+function readJson(storage: Storage, key: string): Record<string, unknown> {
+    try { return JSON.parse(storage.getItem(key) || '{}') ?? {}; } catch { return {}; }
+}
+function validNotice(item: unknown): item is Notice {
+    const value = item as Notice;
+    return !!value && typeof value.id === 'string' && typeof value.title === 'string' && typeof value.read === 'boolean';
+}
 function restore(): { notices: Notice[]; active: string[] } {
     if (DEMO_MODE) return { notices: [], active: [] };
     try {
-        const value = JSON.parse(sessionStorage.getItem(STORAGE) || '{}');
-        return { notices: Array.isArray(value.notices) ? value.notices.slice(0, 100) : [], active: Array.isArray(value.active) ? value.active : [] };
+        const saved = readJson(localStorage, NOTICES).notices;
+        const legacy = readJson(sessionStorage, STORAGE);  // earlier versions kept everything per tab
+        const notices = Array.isArray(saved) ? saved : Array.isArray(legacy.notices) ? legacy.notices : [];
+        return { notices: notices.filter(validNotice).slice(0, 100), active: Array.isArray(legacy.active) ? legacy.active : [] };
     } catch { return { notices: [], active: [] }; }
+}
+function readSeen(): number | null {
+    try {
+        const value = Number(localStorage.getItem(ACTIVITY_SEEN));
+        return localStorage.getItem(ACTIVITY_SEEN) !== null && Number.isInteger(value) && value >= 0 ? value : null;
+    } catch { return null; }
+}
+function writeSeen(value: number) {
+    try { localStorage.setItem(ACTIVITY_SEEN, String(value)); } catch { /* Storage is optional. */ }
 }
 
 export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: boolean) {
@@ -74,8 +99,36 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
     }, []);
     useEffect(() => {
         if (DEMO_MODE) return;
-        try { sessionStorage.setItem(STORAGE, JSON.stringify({ notices, active: [...gate.current.active] })); } catch { /* Storage is optional. */ }
+        try { localStorage.setItem(NOTICES, JSON.stringify({ notices })); } catch { /* Storage is optional. */ }
+        try { sessionStorage.setItem(STORAGE, JSON.stringify({ active: [...gate.current.active] })); } catch { /* Storage is optional. */ }
     }, [notices, bays, system]);
+    // Important Activity_Log entries (failed sign-in, password and setting changes) become notices.
+    // The first poll in a browser only records the newest id, so old history is not replayed.
+    useEffect(() => {
+        if (DEMO_MODE || !enabled) return;
+        let cancelled = false;
+        let timer: ReturnType<typeof setTimeout>;
+        let controller: AbortController;
+        const poll = async () => {
+            controller = new AbortController();
+            try {
+                const seen = readSeen();
+                const { logs } = await fetchActivityLogs(seen === null ? { limit: 1 } : { afterId: seen, limit: 50 }, controller.signal);
+                if (cancelled) return;
+                const newest = logs.reduce((max, log) => Math.max(max, log.logId), seen ?? 0);
+                if (seen !== null) {
+                    for (const log of [...logs].sort((a, b) => a.logId - b.logId)) {
+                        const notice = activityNotice(log);
+                        if (notice) publish(notice);
+                    }
+                }
+                writeSeen(newest);
+            } catch { /* Signed out or backend unreachable: the status poll already reports outages. */ }
+            finally { if (!cancelled) timer = setTimeout(poll, ACTIVITY_POLL_MS); }
+        };
+        void poll();
+        return () => { cancelled = true; controller?.abort(); clearTimeout(timer); };
+    }, [enabled, publish]);
     useEffect(() => {
         if (DEMO_MODE || !enabled || !liveDataReady) return;
         for (const bay of bays) {
@@ -150,6 +203,7 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
     }, [enabled, publish]);
     const dismiss = useCallback((id: string) => setBanners(items => items.filter(item => item.id !== id)), []);
     const markRead = (id: string) => setNotices(items => items.map(item => item.id === id ? { ...item, read: true } : item));
+    const markUnread = (id: string) => setNotices(items => items.map(item => item.id === id ? { ...item, read: false } : item));
     const markAllRead = () => setNotices(items => items.map(item => ({ ...item, read: true })));
     const testNotification = (scenario: 'overstay' | 'camera' | 'cloud' | 'info' | 'resolve') => {
         if (!import.meta.env.DEV) return;
@@ -166,5 +220,5 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
         };
         publish(samples[scenario], scenario !== 'info');
     };
-    return { notices, banners, system, dismiss, markRead, markAllRead, testNotification };
+    return { notices, banners, system, dismiss, markRead, markUnread, markAllRead, testNotification };
 }

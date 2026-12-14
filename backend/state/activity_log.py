@@ -104,6 +104,12 @@ def parse_filters(args):
             filters[name] = _bound(value, name)
     if 'from' in filters and 'to' in filters and filters['from'] > filters['to']:
         raise ValueError('from must be before to.')
+    after = args.get('after_id')
+    if after not in (None, ''):
+        # Used by the notification bell: only entries newer than the last one it has seen.
+        if not str(after).isdigit():
+            raise ValueError('after_id must be a whole number.')
+        filters['after_id'] = int(after)
     raw = args.get('limit')
     if raw in (None, ''):
         filters['limit'] = LIST_DEFAULT
@@ -128,6 +134,7 @@ def list_logs(database, filters):
             WHERE (:module IS NULL OR module = :module)
               AND (:status IS NULL OR status = :status)
               AND (:action IS NULL OR action = :action)
+              AND (:after_id IS NULL OR log_id > :after_id)
               AND (:start IS NULL OR created_at >= :start)
               AND (:end IS NULL OR created_at <= :end)
               AND (:pattern IS NULL OR user LIKE :pattern ESCAPE '\\' OR action LIKE :pattern ESCAPE '\\'
@@ -135,6 +142,7 @@ def list_logs(database, filters):
             ORDER BY created_at DESC, log_id DESC
             LIMIT :limit
         ''', {'module': filters.get('module'), 'status': filters.get('status'), 'action': filters.get('action'),
+              'after_id': filters.get('after_id'),
               'start': filters.get('from'), 'end': filters.get('to'), 'pattern': pattern, 'limit': limit + 1}).fetchall()
         actions = [row[0] for row in conn.execute('SELECT DISTINCT action FROM Activity_Log ORDER BY action')]
     logs = [dict(logId=r[0], user=r[1], userRole=r[2], action=r[3], module=r[4], description=r[5], status=r[6],

@@ -1,7 +1,8 @@
 import type { Bay, ViolationType } from '../types';
+import type { ActivityRecord } from '../activity/api';
 
 export type Priority = 'high' | 'medium' | 'low';
-export type Target = { kind: 'bay' | 'camera'; id: number } | { kind: 'system' };
+export type Target = { kind: 'bay' | 'camera'; id: number } | { kind: 'system' } | { kind: 'activity' };
 export interface Notice {
     id: string;
     key: string;
@@ -66,6 +67,33 @@ export function bayAlertNotices(bay: Bay): NoticeInput[] {
             key: `${bayAlertPrefix(alert.type, bay.id)}:${bay.sessionId || 'legacy'}`,
             title: alert.title, message: alert.message, priority: 'high' as const, target: { kind: 'bay' as const, id: bay.id },
         }));
+}
+
+/**
+ * In-app notification for an important Activity_Log entry, or null for routine entries.
+ * New violations and camera outages are NOT mapped here: they already raise live high-priority
+ * notices from /api/bays and /api/system/status, so mapping them again would duplicate them.
+ */
+export function activityNotice(record: ActivityRecord): NoticeInput | null {
+    const ok = record.status === 'Success';
+    const note = (title: string, priority: Priority, message = record.description): NoticeInput =>
+        ({ key: `activity:${record.logId}`, title, message: message || title, priority, target: { kind: 'activity' } });
+    switch (record.action) {
+        case 'Login':
+            return ok ? null : note('Failed Login Attempt', 'high', `Sign-in rejected for username "${record.user}". Check Activity Logs if this was not you.`);
+        case 'Password change':
+            return note(ok ? 'Password Changed' : 'Password Change Failed', ok ? 'medium' : 'low');
+        case 'Password reset':
+            return note(ok ? 'Password Reset' : 'Password Reset Attempt Failed', 'medium');
+        case 'Stay limit change':
+            return ok ? note('Stay Limit Changed', 'medium') : null;
+        case 'Detection settings change':
+            return ok ? note('Detection Settings Changed', 'low') : null;
+        case 'Camera feed added': case 'Camera feed edited': case 'Camera feed deleted': case 'ROI mapping changed':
+            return ok ? note(record.action.replace(/\b\w/g, c => c.toUpperCase()).replace('Roi', 'ROI'), 'low') : null;
+        default:
+            return null;
+    }
 }
 
 export function cloudEvents(previous: CloudStatus | null, next: CloudStatus): NoticeInput[] {

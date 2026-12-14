@@ -24,6 +24,9 @@ export interface ActivityFilters {
     /** Local calendar dates (YYYY-MM-DD) from date inputs; converted to UTC instants below. */
     fromDate?: string;
     toDate?: string;
+    /** Only entries with a larger logId (used by the notification bell). */
+    afterId?: number;
+    limit?: number;
 }
 
 /** Query string for GET /api/activity-logs. Dates cover whole local days. */
@@ -39,6 +42,8 @@ export function activityQuery(filters: ActivityFilters): string {
     };
     if (filters.fromDate) { const v = day(filters.fromDate, false); if (v) params.set('from', v); }
     if (filters.toDate) { const v = day(filters.toDate, true); if (v) params.set('to', v); }
+    if (filters.afterId != null && Number.isInteger(filters.afterId) && filters.afterId >= 0) params.set('after_id', String(filters.afterId));
+    if (filters.limit != null) params.set('limit', String(filters.limit));
     const query = params.toString();
     return query ? `?${query}` : '';
 }

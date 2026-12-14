@@ -151,6 +151,17 @@ class ApiTests(ActivityTest):
         for secret in (sent['otp'], STRONG, 'unknown@example.com'):
             self.assertNotIn(secret, dump)
 
+    def test_session_check_accepts_only_a_current_token(self):
+        for headers in ({}, {'Authorization': 'Bearer fake'}):
+            self.assertEqual(self.client.get('/api/session', headers=headers).status_code, 401)
+        self.sign_in()
+        response = self.client.get('/api/session', headers=self.headers)
+        self.assertEqual((response.status_code, response.json['username']), (200, 'admin'))
+        # A password change invalidates tokens issued before it.
+        self.client.post('/api/update_account', json={'current_username': 'admin', 'old_password': 'password123',
+                                                      'new_password': STRONG})
+        self.assertEqual(self.client.get('/api/session', headers=self.headers).status_code, 401)
+
     def test_violation_export_event_accepts_only_known_events(self):
         self.sign_in()
         self.assertEqual(self.client.post('/api/activity-logs/events', json={'event': 'anything'}, headers=self.headers).status_code, 400)
@@ -189,7 +200,10 @@ class ApiTests(ActivityTest):
         limited = get('?limit=1').json
         self.assertEqual((len(limited['logs']), limited['truncated']), (1, True))
         self.assertIn('Violation alert created', limited['actions'])
-        for bad in ('?module=Nope', '?status=ok', '?limit=0', '?limit=x', '?from=yesterday', '?from=2026-12-14T00:00:00',
+        newest = logs[0]['logId']
+        self.assertEqual(get(f'?after_id={newest}').json['logs'], [])  # the bell asks only for newer entries
+        self.assertEqual([l['logId'] for l in get(f'?after_id={newest - 1}').json['logs']], [newest])
+        for bad in ('?after_id=-1', '?after_id=x', '?module=Nope', '?status=ok', '?limit=0', '?limit=x', '?from=yesterday', '?from=2026-12-14T00:00:00',
                     '?from=2026-12-15T00:00:00Z&to=2026-12-14T00:00:00Z'):
             with self.subTest(query=bad):
                 self.assertEqual(get(bad).status_code, 400)

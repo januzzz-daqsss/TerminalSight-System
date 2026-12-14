@@ -16,6 +16,7 @@ import { AdminLogin } from "./components/views/AdminLogin";
 import { PublicSignageView } from "./components/views/PublicSignageView";
 import { DashboardView } from "./components/views/DashboardView";
 import { logLogout } from "./activity/api";
+import { readStored, savedTab, TAB_KEY, TOKEN_KEY, verifySession } from "./auth/session";
 
 // Heavy secondary views load on first open, keeping login and public screens fast.
 const AnalyticsView = lazy(() => import("./components/views/AnalyticsView").then(m => ({ default: m.AnalyticsView })));
@@ -35,12 +36,28 @@ export default function App() {
 }
 
 function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () => void; demoVisitor?: boolean }) {
+    const isPublic = ['/signage', '/public-view'].includes(window.location.pathname);
     const [isAuthenticated, setIsAuthenticated] = useState(false);
+    // After a reload, a saved local token is checked with the backend before showing the login page.
+    const [checkingSession, setCheckingSession] = useState(() => !DEMO_MODE && !hostedLogout && !isPublic && !!readStored(TOKEN_KEY));
     const access = capabilities(hostedLogout ? 'hosted-admin' : demoVisitor ? 'demo-visitor' : isAuthenticated ? 'local-admin' : null, DEMO_MODE);
     const [now, setNow] = useState(new Date());
-    const isPublic = ['/signage', '/public-view'].includes(window.location.pathname);
     const [bays, setBays] = useState<Bay[]>(DEMO_MODE ? demoBays : initialBays);
-    const [activeTab, setActiveTab] = useState("dashboard");
+    const [activeTab, setActiveTab] = useState(() => savedTab(readStored(TAB_KEY), NAV_ITEMS.map(item => item.id)));
+    useEffect(() => {
+        if (!checkingSession) return;
+        let stopped = false;
+        void verifySession(readStored(TOKEN_KEY) ?? '').then(result => {
+            if (stopped) return;
+            if (result === 'valid') setIsAuthenticated(true);
+            else if (result === 'invalid') { try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* optional */ } }
+            setCheckingSession(false);
+        });
+        return () => { stopped = true; };
+    }, [checkingSession]);
+    useEffect(() => {
+        try { sessionStorage.setItem(TAB_KEY, activeTab); } catch { /* Storage is optional. */ }
+    }, [activeTab]);
     const [liveDataReady, setLiveDataReady] = useState(false);
     const [showSystem, setShowSystem] = useState(false);
     const closeSystem = useCallback(() => setShowSystem(false), []);
@@ -49,13 +66,14 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
     const inspectNotice = (notice: Notice) => {
         notifications.markRead(notice.id);
         if (notice.target?.kind === 'system') setShowSystem(true);
+        else if (notice.target?.kind === 'activity') setActiveTab('activity');
         else if (notice.target) {
             setActiveTab(notice.target.kind === 'bay' ? 'dashboard' : 'camera');
             setFocusTarget({ target: notice.target, nonce: Date.now() });
         }
     };
     useEffect(() => {
-        if (!focusTarget || focusTarget.target.kind === 'system') return;
+        if (!focusTarget || focusTarget.target.kind === 'system' || focusTarget.target.kind === 'activity') return;
         const { target } = focusTarget;
         const frame = requestAnimationFrame(() => {
             const element = document.getElementById(`${target.kind}-${target.id}`);
@@ -137,6 +155,13 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
         return <PublicView bays={bays} now={now} live={liveDataReady || DEMO_MODE} />;
     }
 
+    if (checkingSession) {
+        return <p role="status" className="flex h-screen items-center justify-center gap-3 bg-slate-50 text-sm font-semibold text-slate-500">
+            <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-emerald-500/30 border-t-amber-500 border-r-emerald-500 animate-spin motion-reduce:animate-none" />
+            Restoring your session…
+        </p>;
+    }
+
     if (!access.canViewDashboard) {
         return <AdminLogin
             onLogin={() => { if (!DEMO_MODE) setIsAuthenticated(true); }}
@@ -156,7 +181,8 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     if (DEMO_MODE) { window.location.replace('/'); return; }
                     // Record the sign-out first (best effort, at most a few seconds); logout always completes.
                     void logLogout().finally(() => {
-                        sessionStorage.removeItem("terminalsight-export-token");
+                        try { sessionStorage.removeItem(TOKEN_KEY); sessionStorage.removeItem(TAB_KEY); } catch { /* optional */ }
+                        setActiveTab("dashboard");
                         setIsAuthenticated(false);
                     });
                 }}
@@ -170,6 +196,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     date={formatDate(now)}
                     notices={notifications.notices}
                     markRead={notifications.markRead}
+                    markUnread={notifications.markUnread}
                     markAllRead={notifications.markAllRead}
                     inspect={inspectNotice}
                 />

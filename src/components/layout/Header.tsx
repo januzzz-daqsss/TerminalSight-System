@@ -1,10 +1,10 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, MapPin, Bell, Check } from 'lucide-react';
+import { AlertTriangle, MapPin, Bell, Check, Mail } from 'lucide-react';
 import type { Notice } from '../../notifications/model';
 
-export function Header({ title, clock, date, notices, markRead, markAllRead, inspect }: {
+export function Header({ title, clock, date, notices, markRead, markUnread, markAllRead, inspect }: {
     title: string; clock: string; date: string; notices: Notice[];
-    markRead: (id: string) => void; markAllRead: () => void; inspect: (notice: Notice) => void;
+    markRead: (id: string) => void; markUnread: (id: string) => void; markAllRead: () => void; inspect: (notice: Notice) => void;
 }) {
     const [open, setOpen] = useState(false);
     const panel = useRef<HTMLDivElement>(null);
@@ -25,7 +25,8 @@ export function Header({ title, clock, date, notices, markRead, markAllRead, ins
                 <Bell size={20} />{unread > 0 && <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
             </button>
             {open && <section id="notification-list" aria-label="System notifications" className="absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
-                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3"><h2 className="text-sm font-bold text-slate-800">System Alerts</h2><button onClick={markAllRead} className="text-xs font-semibold text-emerald-700">Mark all as read</button></div>
+                <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3"><h2 className="text-sm font-bold text-slate-800">Notifications{unread > 0 && <span className="ml-2 font-semibold text-slate-500">{unread} unread</span>}</h2>
+                    <button onClick={markAllRead} disabled={unread === 0} className="flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 disabled:cursor-default disabled:border-slate-200 disabled:bg-white disabled:text-slate-400"><Check size={14} />Mark all as read</button></div>
                 <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
                     {!notices.length && <p className="p-6 text-center text-sm text-slate-500">No notifications yet.</p>}
                     {notices.map(notice => <div key={notice.id} className={`flex items-start gap-2 p-3 ${notice.read ? 'bg-white' : 'border-l-4 border-emerald-500 bg-emerald-50/50'}`}>
@@ -35,7 +36,9 @@ export function Header({ title, clock, date, notices, markRead, markAllRead, ins
                             <p className="mt-1 text-xs text-slate-600">{notice.message}</p>
                             <time className="mt-1 block text-[10px] text-slate-400">{new Date(notice.createdAt).toLocaleString()}</time>
                         </button>
-                        {!notice.read && <button aria-label={`Mark ${notice.title} as read`} onClick={() => markRead(notice.id)} className="rounded p-1 text-emerald-700 hover:bg-emerald-100"><Check size={14} /></button>}
+                        {notice.read
+                            ? <button aria-label={`Mark ${notice.title} as unread`} title="Mark as unread" onClick={() => markUnread(notice.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Mail size={14} /></button>
+                            : <button aria-label={`Mark ${notice.title} as read`} title="Mark as read" onClick={() => markRead(notice.id)} className="rounded p-1 text-emerald-700 hover:bg-emerald-100"><Check size={14} /></button>}
                     </div>)}
                 </div>
             </section>}

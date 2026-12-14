@@ -512,6 +512,17 @@ def record_client_event():
     return jsonify(success=True)
 
 
+@app.route('/api/session')
+def session_status():
+    """Lets the browser keep a signed-in admin across page reloads. Not logged (read-only check)."""
+    username = current_admin()
+    if not username:
+        return jsonify(message='Not signed in.'), 401
+    response = jsonify(username=username)
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/logout', methods=['POST'])
 def logout():
     """Record the sign-out. Tokens are stateless, so the browser discards its token itself."""
