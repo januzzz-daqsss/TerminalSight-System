@@ -10,7 +10,7 @@ terminal's local network.
 A separate hosted site (Vercel) gives read-only remote access to data recorded by
 the terminal system.
 
-- Hosted remote view: `<HOSTED_URL>`
+- Hosted remote view: `https://terminal-sight-system.vercel.app`
 - Repository: https://github.com/januzzz-daqsss/TerminalSight-System
 
 ## Features and modules
@@ -214,9 +214,8 @@ recorded by the terminal system, not live feeds, and cannot change the terminal.
 
 <!-- Fill in names, roles and adviser. -->
 
-- `<MEMBER NAME>`: `<ROLE>`
-- `<MEMBER NAME>`: `<ROLE>`
-- `<MEMBER NAME>`: `<ROLE>`
-- Adviser: `<ADVISER NAME>`
+- `Janus Daquio`: `Programmer`
+- `Stephanie Fernandez`: `System Analyst`
+- Adviser: `John Jefferson Dela Cruz, MIT`
 
 Panabo City Bus Terminal capstone project, 2026.
