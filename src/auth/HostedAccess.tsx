@@ -77,16 +77,16 @@ export function HostedAccess({ children }: { children: (logout: () => void) => R
                     {view !== 'password' && <label className="block">Email<input className={inputStyle} type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} /></label>}
                     {view !== 'forgot' && <>
                         <label className="block">{view === 'password' ? 'New password' : 'Password'}<input className={inputStyle} type={visible ? 'text' : 'password'} autoComplete={view === 'password' ? 'new-password' : 'current-password'} required minLength={view === 'password' ? 12 : undefined} value={password} onChange={e => setValue(e.target.value)} /></label>
-                        <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className="text-sm text-emerald-700 underline">{visible ? 'Hide password' : 'Show password'}</button>
+                        <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)} className="text-sm text-emerald-700 underline max-sm:min-h-11">{visible ? 'Hide password' : 'Show password'}</button>
                     </>}
                     {view === 'password' && <label className="block">Confirm password<input className={inputStyle} type={visible ? 'text' : 'password'} autoComplete="new-password" minLength={12} required value={confirmation} onChange={e => setConfirmation(e.target.value)} /></label>}
                     <button className="w-full rounded-lg bg-emerald-600 p-3 font-semibold text-white disabled:opacity-60" type="submit">{busy ? 'Please wait…' : view === 'forgot' ? 'Send reset link' : view === 'password' ? 'Save password' : 'Sign in'}</button>
                 </fieldset>
             </form>}
-            {view === 'login' && !checking && !denied && <button disabled={busy || logoutFailed || !client} className="text-sm text-emerald-700 underline" onClick={() => { setView('forgot'); setError(''); setValue(''); }}>Forgot password?</button>}
-            {view === 'forgot' && <button disabled={busy} className="text-sm underline" onClick={() => { setView('login'); setError(''); setMessage(''); }}>Back to sign-in</button>}
-            {view === 'password' && !busy && <a href="/admin?recovery=restart" className="block text-sm text-emerald-700 underline">Request a new recovery link</a>}
-            {denied && <button disabled={busy} onClick={() => { void logout(); }} className="underline">Sign out</button>}
+            {view === 'login' && !checking && !denied && <button disabled={busy || logoutFailed || !client} className="text-sm text-emerald-700 underline max-sm:min-h-11" onClick={() => { setView('forgot'); setError(''); setValue(''); }}>Forgot password?</button>}
+            {view === 'forgot' && <button disabled={busy} className="text-sm underline max-sm:min-h-11" onClick={() => { setView('login'); setError(''); setMessage(''); }}>Back to sign-in</button>}
+            {view === 'password' && !busy && <a href="/admin?recovery=restart" className="block text-sm text-emerald-700 underline max-sm:py-3">Request a new recovery link</a>}
+            {denied && <button disabled={busy} onClick={() => { void logout(); }} className="underline max-sm:min-h-11">Sign out</button>}
             <div className="border-t border-slate-200 pt-5 space-y-3">
                 <a href="/demo" aria-describedby="demo-description" className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
                     Explore Demo Mode <ArrowRight size={18} aria-hidden="true" />

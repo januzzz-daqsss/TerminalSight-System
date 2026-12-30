@@ -175,7 +175,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                             className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-emerald-500 px-4 py-3 text-sm font-bold text-white shadow-md transition-colors hover:from-emerald-500 hover:to-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
                             Explore Demo
                         </button>
-                        <div className="flex justify-center gap-4 text-xs font-semibold text-emerald-700">
+                        <div className="flex flex-wrap justify-center gap-x-4 text-xs font-semibold text-emerald-700 [&>a]:max-sm:py-3.5">
                             <a href="/admin" className="underline">Administrator sign-in</a>
                             <a href="/public-view" className="underline">Passenger display</a>
                             <a href="/signage" className="underline">Driver display</a>
@@ -209,7 +209,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                                 </label>
                                 <button 
                                     type="button"
-                                    className="text-xs font-bold text-emerald-600 hover:text-amber-500 transition-colors duration-300"
+                                    className="text-xs font-bold text-emerald-600 hover:text-amber-500 transition-colors duration-300 max-sm:-my-3.5 max-sm:min-h-11 max-sm:px-1"
                                     onClick={() => { setView("request_otp"); setError(""); setSuccessMsg(""); }}
                                 >
                                     Forgot password?
@@ -220,7 +220,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                                 <input
                                     type={showPassword ? "text" : "password"}
                                     placeholder="••••••••••••"
-                                    className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all duration-300 hover:bg-white"
+                                    className="w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition-all duration-300 hover:bg-white"
                                     autoComplete="current-password"
                                     value={password}
                                     onChange={(e) => setPassword(e.target.value)}
@@ -231,7 +231,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                                     onMouseDown={() => setShowPassword(true)}
                                     onMouseUp={() => setShowPassword(false)}
                                     onMouseLeave={() => setShowPassword(false)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
+                                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
                                     title="Hold to show password"
                                 >
                                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -301,7 +301,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                                 <input
                                     type={showNewPassword ? "text" : "password"}
                                     placeholder="Enter new strong password"
-                                    className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full pl-10 pr-11 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.target.value)}
                                     required
@@ -311,7 +311,7 @@ export function AdminLogin({ onLogin, onExploreDemo }: { onLogin: () => void; on
                                     onMouseDown={() => setShowNewPassword(true)}
                                     onMouseUp={() => setShowNewPassword(false)}
                                     onMouseLeave={() => setShowNewPassword(false)}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
+                                    className="absolute right-0 top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center text-slate-400 hover:text-emerald-600 transition-colors cursor-pointer"
                                     title="Hold to show password"
                                 >
                                     {showNewPassword ? <EyeOff size={18} /> : <Eye size={18} />}

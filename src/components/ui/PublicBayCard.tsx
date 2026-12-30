@@ -3,13 +3,19 @@ import { Bay } from "../../types";
 import { Bus, Car } from "lucide-react";
 import { isSampleMonitoredBay } from "../../utils/monitoringCoverage";
 
+// Card size per screen: phones wrap 3 per row, 640-1279 px show 5 in a row, and from 1280 px
+// (laptops and TVs) the card height and text follow the screen so drivers can read it from afar.
+// The row container in PublicSignageView pads its sides by the slant's overhang (tan 15° × height / 2 = 0.134 × 40vh ≈ 5.5vh at xl).
+const CARD = "relative h-44 w-[calc((100%-1rem)/3)] shrink-0 sm:h-56 sm:w-auto sm:flex-1 xl:h-[40vh] -skew-x-[15deg] border-2 rounded-xl overflow-hidden min-w-0";
+// The card is slanted; each line is straightened on its own (skew-x-[15deg]), so every line stays
+// centered inside the slanted outline instead of a straight box whose corners would be cut off.
+const LINE = "skew-x-[15deg] max-w-full";
+
 export function PublicBayCard({ bay }: { bay: Bay }) {
     if (!isSampleMonitoredBay(bay)) {
-        return <div className="relative flex-1 h-[32vh] lg:h-[30vh] -skew-x-[15deg] border-2 border-slate-600 bg-slate-900/60 rounded-xl flex items-center justify-center overflow-hidden min-w-0">
-            <div className="skew-x-[15deg] px-2 text-center text-slate-300">
-                <h3 className="text-xl font-black lg:text-2xl">BAY {bay.id}</h3>
-                <p className="mt-4 text-sm font-bold">NOT MONITORED</p>
-            </div>
+        return <div className={`${CARD} border-slate-600 bg-slate-900/60 flex flex-col items-center justify-center gap-3 px-2 text-center text-slate-300`}>
+            <h3 className={`${LINE} text-lg font-black sm:text-xl xl:text-[1.5vw]`}>BAY {bay.id}</h3>
+            <p className={`${LINE} text-xs font-bold sm:text-sm xl:text-[0.9vw]`}>NOT MONITORED</p>
         </div>;
     }
     const isAvailable = bay.status === "Available";
@@ -44,23 +50,20 @@ export function PublicBayCard({ bay }: { bay: Bay }) {
     }
 
     return (
-        <div
-            className={`relative flex-1 h-[32vh] lg:h-[30vh] -skew-x-[15deg] border-2 rounded-xl flex items-center justify-center transition-all ${cardClass} backdrop-blur-sm overflow-hidden min-w-0`}
-        >
-            {/* Inner wrapper to un-skew content */}
-            <div className="absolute inset-0 skew-x-[15deg] flex flex-col items-center justify-between py-3 px-1 md:py-4 md:px-2 text-center h-full">
-                <h3 className="text-white font-black text-xl lg:text-2xl tracking-tighter drop-shadow-md whitespace-nowrap">
+        <div className={`${CARD} transition-all ${cardClass} backdrop-blur-sm`}>
+            <div className="absolute inset-0 flex flex-col items-center justify-between gap-1 px-2 py-3 text-center sm:py-4 xl:py-[2vh]">
+                <h3 className={`${LINE} text-white font-black text-lg sm:text-xl xl:text-[1.7vw] 2xl:text-[1.9vw] tracking-tighter drop-shadow-md whitespace-nowrap`}>
                     BAY {bay.id}
                 </h3>
 
                 {!isAvailable && bay.vehicleType ? (
-                    <div className="flex items-center gap-1.5 bg-slate-900/60 px-2 py-1 rounded-full border border-slate-700 whitespace-nowrap">
+                    <div className={`${LINE} flex items-center gap-1.5 bg-slate-900/60 px-2 py-1 xl:px-[0.6vw] xl:py-[0.4vh] rounded-full border border-slate-700 whitespace-nowrap`}>
                         {bay.vehicleType === "Bus" ? (
-                            <Bus size={14} className="text-emerald-400 flex-shrink-0" />
+                            <Bus className="max-sm:hidden xl:max-2xl:hidden h-3.5 w-3.5 xl:h-[1vw] xl:w-[1vw] text-emerald-400 flex-shrink-0" />
                         ) : (
-                            <Car size={14} className="text-emerald-400 flex-shrink-0" />
+                            <Car className="max-sm:hidden xl:max-2xl:hidden h-3.5 w-3.5 xl:h-[1vw] xl:w-[1vw] text-emerald-400 flex-shrink-0" />
                         )}
-                        <span className="text-white font-bold text-xs lg:text-sm">
+                        <span className="text-white font-bold text-xs sm:text-sm xl:text-[max(0.75rem,0.85vw)]">
                             {bay.vehicleType}
                         </span>
                     </div>
@@ -68,12 +71,10 @@ export function PublicBayCard({ bay }: { bay: Bay }) {
                     <div className="h-6"></div> // Spacer to keep layout balanced
                 )}
 
-                {!isAvailable && <div className="px-2 text-sm font-bold leading-tight text-white xl:text-xl">{routeLabel(bay)}</div>}
-                {!isAvailable && <div className="font-mono text-2xl font-black text-white xl:text-3xl">{publicTimer(bay)}</div>}
+                {!isAvailable && <div className={`${LINE} px-1 text-xs font-bold leading-tight text-white sm:text-sm xl:text-[1.05vw]`}>{routeLabel(bay)}</div>}
+                {!isAvailable && <div className={`${LINE} font-mono text-xl font-black text-white sm:text-2xl xl:text-[2vw] 2xl:text-[2.3vw]`}>{publicTimer(bay)}</div>}
 
-                <div
-                    className={`font-black text-xs lg:text-sm tracking-wide ${textClass} drop-shadow-md whitespace-nowrap`}
-                >
+                <div className={`${LINE} font-black text-xs sm:text-sm xl:text-[0.95vw] 2xl:text-[1.05vw] tracking-wide ${textClass} drop-shadow-md whitespace-nowrap`}>
                     {statusText}
                 </div>
 
