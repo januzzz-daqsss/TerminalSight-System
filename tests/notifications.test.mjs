@@ -1,6 +1,11 @@
 ﻿import assert from 'node:assert/strict';
-import test from 'node:test';
-import { activityNotice, cloudEvents, EventGate, initialSystem } from '../src/notifications/model.ts';
+import test, { after } from 'node:test';
+import { createServer } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+    activityNotice, addBanner, BANNER_LIMIT, BELL_BURST_MS, cloudEvents, EventGate, initialSystem, leaveBanners, removeBanner, startsBurst,
+} from '../src/notifications/model.ts';
 import { activityQuery } from '../src/activity/api.ts';
 import { savedTab, verifySession } from '../src/auth/session.ts';
 
@@ -77,4 +82,64 @@ test('sync errors alert once and recovery remains nonintrusive', () => {
 });
 test('unconfigured cloud never produces a fake outage or successful sync', () => {
     assert.deepEqual(cloudEvents(null, initialSystem.cloud), []);
+});
+
+const notice = (id, extra = {}) => ({ id, key: `key:${id}`, title: `Notice ${id}`, message: 'Test', priority: 'high', createdAt: 0, read: false, ...extra });
+const showing = stack => stack.filter(entry => !entry.leaving).map(entry => entry.notice.id);
+const leaving = stack => stack.filter(entry => entry.leaving).map(entry => entry.notice.id);
+
+test('at most three banners show, newest on top', () => {
+    assert.equal(BANNER_LIMIT, 3);
+    let stack = [];
+    for (const id of ['a', 'b', 'c']) stack = addBanner(stack, notice(id));
+    assert.deepEqual(showing(stack), ['c', 'b', 'a']);
+    assert.deepEqual(leaving(stack), []);
+});
+test('a fourth banner pushes the oldest out through its exit animation, without touching the others', () => {
+    let stack = [];
+    for (const id of ['a', 'b', 'c']) stack = addBanner(stack, notice(id));
+    const [c, b] = stack;
+    stack = addBanner(stack, notice('d'));
+    assert.deepEqual(showing(stack), ['d', 'c', 'b']);
+    assert.deepEqual(leaving(stack), ['a']);           // still rendered while it fades out
+    assert.equal(stack[1], c); assert.equal(stack[2], b);  // same objects: their timers and progress bars keep running
+    stack = addBanner(stack, notice('e'));             // a leaving banner does not count toward the limit
+    assert.deepEqual(showing(stack), ['e', 'd', 'c']);
+    assert.deepEqual(leaving(stack), ['b', 'a']);
+    stack = removeBanner(stack, 'a');
+    assert.deepEqual(stack.map(entry => entry.notice.id), ['e', 'd', 'c', 'b']);
+});
+test('close, timeout and resolved issues start the exit instead of removing the banner at once', () => {
+    let stack = [];
+    for (const id of ['a', 'b']) stack = addBanner(stack, notice(id));
+    stack = leaveBanners(stack, item => item.id === 'a');
+    assert.deepEqual(leaving(stack), ['a']);
+    assert.equal(leaveBanners(stack, item => item.id === 'a'), stack);   // already leaving: no change
+    stack = leaveBanners(stack, item => item.key === 'key:b');
+    assert.deepEqual(showing(stack), []);
+    assert.equal(leaveBanners(stack, () => false), stack);
+});
+test('the bell wiggles once per burst of arrivals', () => {
+    assert.equal(startsBurst(null, 1000), true);
+    assert.equal(startsBurst(1000, 1000 + BELL_BURST_MS - 1), false);
+    assert.equal(startsBurst(1000, 1000 + BELL_BURST_MS), true);
+});
+
+let server;
+after(async () => { await server?.close(); });
+test('the banner stack floats over the content, is hidden when printing, and marks leaving banners', async () => {
+    // Own dependency cache: parallel test files sharing node_modules/.vite can collide (EPERM on rename).
+    server = await createServer({ mode: 'production', cacheDir: 'node_modules/.vite-notifications-test',
+        server: { middlewareMode: true, ws: false }, appType: 'custom' });
+    const { NotificationStack } = await server.ssrLoadModule('/src/notifications/NotificationUI.tsx');
+    const render = banners => renderToStaticMarkup(createElement(NotificationStack, { banners, dismiss() {}, inspect() {} }));
+    assert.equal(render([]), '');
+    const html = render([{ notice: notice('new'), leaving: false }, { notice: notice('old', { priority: 'medium' }), leaving: true }]);
+    assert.match(html, /^<div data-testid="notification-stack" class="pointer-events-none absolute [^"]*print:hidden"/);
+    assert.equal((html.match(/role="alert"/g) || []).length, 2);
+    assert.ok(html.indexOf('Notice new') < html.indexOf('Notice old'), 'newest on top');
+    assert.equal((html.match(/data-leaving="true"/g) || []).length, 1);
+    assert.match(html, /banner-ring[^"]*border-red-500/);
+    assert.match(html, /banner-ring[^"]*border-amber-500/);
+    assert.match(html, /banner-card pointer-events-auto/);
 });

@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, MapPin, Bell, Check, Mail } from 'lucide-react';
+import { startsBurst } from '../../notifications/model';
 import type { Notice } from '../../notifications/model';
 
 export function Header({ title, clock, date, notices, markRead, markUnread, markAllRead, inspect }: {
@@ -10,6 +11,18 @@ export function Header({ title, clock, date, notices, markRead, markUnread, mark
     const panel = useRef<HTMLDivElement>(null);
     const bell = useRef<HTMLButtonElement>(null);
     const unread = notices.filter(item => !item.read).length;
+    // One small bell wiggle per burst of new notices. Notices restored on page load do not wiggle.
+    const newest = notices[0]?.id;
+    const seenNewest = useRef(newest);
+    const lastArrival = useRef<number | null>(null);
+    const [wiggle, setWiggle] = useState(0);
+    useEffect(() => {
+        if (!newest || newest === seenNewest.current) return;
+        seenNewest.current = newest;
+        const now = Date.now();
+        if (startsBurst(lastArrival.current, now)) setWiggle(count => count + 1);
+        lastArrival.current = now;
+    }, [newest]);
     useEffect(() => {
         if (!open) return;
         const outside = (event: MouseEvent) => { if (!panel.current?.contains(event.target as Node)) setOpen(false); };
@@ -22,7 +35,7 @@ export function Header({ title, clock, date, notices, markRead, markUnread, mark
         <div className="hidden flex-col items-end md:flex"><span className="font-mono text-sm font-bold text-slate-800">{clock}</span><span className="text-[11px] text-slate-400">{date}</span></div>
         <div ref={panel} className="relative">
             <button ref={bell} aria-label={`Notifications, ${unread} unread`} aria-expanded={open} aria-controls="notification-list" onClick={() => setOpen(!open)} className="relative rounded-xl p-2 text-slate-600 hover:bg-slate-100">
-                <Bell size={20} />{unread > 0 && <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
+                <span key={wiggle} className={`flex ${wiggle ? 'bell-wiggle' : ''}`}><Bell size={20} /></span>{unread > 0 && <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{unread}</span>}
             </button>
             {open && <section id="notification-list" aria-label="System notifications" className="absolute right-0 top-full mt-2 w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
                 <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3"><h2 className="text-sm font-bold text-slate-800">Notifications{unread > 0 && <span className="ml-2 font-semibold text-slate-500">{unread} unread</span>}</h2>

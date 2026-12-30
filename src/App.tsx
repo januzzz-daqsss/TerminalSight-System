@@ -4,7 +4,7 @@ import { capabilities } from './auth/capabilities';
 import { DEMO_MODE, DEMO_DESCRIPTION, demoBays } from './demo';
 import { PublicView } from "./components/views/PublicView";
 import { useNotifications } from "./notifications/useNotifications";
-import { NotificationBanner, SystemDetails } from "./notifications/NotificationUI";
+import { NotificationStack, SystemDetails } from "./notifications/NotificationUI";
 import type { Notice, Target } from "./notifications/model";
 import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { Bay } from "./types";
@@ -189,7 +189,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
             />
 
             {/* Right panel */}
-            <div className="flex flex-col flex-1 min-w-0">
+            <div className="relative flex flex-col flex-1 min-w-0">
                 <Header
                     title={activeTab === "dashboard" ? "Terminal Overview" : NAV_ITEMS.find(item => item.id === activeTab)?.label ?? "Terminal Overview"}
                     clock={formatClock(now)}
@@ -203,7 +203,8 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
 
                 {hostedLogout && <p role="status" className="px-5 py-2 bg-emerald-50 text-emerald-900">Hosted administrator · Recorded-data snapshot (read-only) · No live terminal synchronization</p>}
                 {DEMO_MODE && <aside role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900"><strong>Hosted demonstration.</strong> {DEMO_DESCRIPTION}</aside>}
-                {notifications.banners[0] && <div className="relative z-40 flex shrink-0 justify-center px-5 pt-3 print:hidden"><NotificationBanner key={notifications.banners[0].id} notice={notifications.banners[0]} dismiss={notifications.dismiss} inspect={inspectNotice} /></div>}
+                {/* Floating overlay below the header: it never moves or resizes the content. */}
+                <NotificationStack banners={notifications.banners} dismiss={notifications.dismiss} inspect={inspectNotice} />
                 {showSystem && <SystemDetails system={notifications.system} close={closeSystem} testNotification={notifications.testNotification} />}
                 {/* Scrollable content */}
                 <main className="flex-1 overflow-y-auto print:overflow-visible print:p-0 p-5 space-y-5">

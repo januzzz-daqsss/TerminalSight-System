@@ -1,8 +1,8 @@
 import { DEMO_MODE } from '../demo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bay } from '../types';
-import { activityNotice, BAY_ALERT_TYPES, bayAlertNotices, bayAlertPrefix, cloudEvents, EventGate, initialSystem } from './model';
-import type { Notice, NoticeInput, SystemStatus } from './model';
+import { activityNotice, addBanner, BANNER_EXIT_MS, BAY_ALERT_TYPES, bayAlertNotices, bayAlertPrefix, cloudEvents, EventGate, initialSystem, leaveBanners, removeBanner } from './model';
+import type { BannerEntry, Notice, NoticeInput, SystemStatus } from './model';
 import { fetchActivityLogs } from '../activity/api';
 
 // Notices and their read/unread state survive reloads and browser restarts (localStorage).
@@ -40,7 +40,8 @@ function writeSeen(value: number) {
 
 export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: boolean) {
     const [notices, setNotices] = useState<Notice[]>(() => restore().notices);
-    const [banners, setBanners] = useState<Notice[]>([]);
+    const [banners, setBanners] = useState<BannerEntry[]>([]);
+    const exitTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
     const [system, setSystem] = useState<SystemStatus>(initialSystem);
     const gate = useRef(new EventGate());
     const restored = useRef(false);
@@ -88,14 +89,30 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
         const notice: Notice = { ...input, id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`, createdAt: Date.now(), read: false };
         setNotices(items => [notice, ...items].slice(0, 100));
         if (notice.priority === 'high') {
-            setBanners(items => [...items, notice].slice(-20));
+            setBanners(items => addBanner(items, notice));
             sound();
         }
     }, [sound]);
     const resolve = useCallback((key: string) => {
         const existed = gate.current.resolve(key);
-        if (existed) setBanners(items => items.filter(item => item.key !== key));
+        if (existed) setBanners(items => leaveBanners(items, item => item.key === key));
         return existed;
+    }, []);
+    // Every way out (close, timeout, View details, resolved, pushed out) marks a banner as leaving;
+    // it is removed once its exit animation has had time to play.
+    useEffect(() => {
+        for (const entry of banners) {
+            const id = entry.notice.id;
+            if (!entry.leaving || exitTimers.current.has(id)) continue;
+            exitTimers.current.set(id, setTimeout(() => {
+                exitTimers.current.delete(id);
+                setBanners(items => removeBanner(items, id));
+            }, BANNER_EXIT_MS));
+        }
+    }, [banners]);
+    useEffect(() => {
+        const timers = exitTimers.current;
+        return () => { for (const timer of timers.values()) clearTimeout(timer); timers.clear(); };
     }, []);
     useEffect(() => {
         if (DEMO_MODE) return;
@@ -201,18 +218,26 @@ export function useNotifications(bays: Bay[], enabled: boolean, liveDataReady: b
         window.addEventListener('terminalsight:csv-exported', handler);
         return () => window.removeEventListener('terminalsight:csv-exported', handler);
     }, [enabled, publish]);
-    const dismiss = useCallback((id: string) => setBanners(items => items.filter(item => item.id !== id)), []);
+    const dismiss = useCallback((id: string) => setBanners(items => leaveBanners(items, item => item.id === id)), []);
     const markRead = (id: string) => setNotices(items => items.map(item => item.id === id ? { ...item, read: true } : item));
     const markUnread = (id: string) => setNotices(items => items.map(item => item.id === id ? { ...item, read: false } : item));
     const markAllRead = () => setNotices(items => items.map(item => ({ ...item, read: true })));
-    const testNotification = (scenario: 'overstay' | 'camera' | 'cloud' | 'info' | 'resolve') => {
+    const testNotification = (scenario: 'overstay' | 'camera' | 'cloud' | 'info' | 'resolve' | 'burst') => {
         if (!import.meta.env.DEV) return;
+        if (scenario === 'burst') {
+            // Four high-priority test alerts at once, to check the 3-banner limit (the oldest slides out).
+            // Fresh keys on every click, so the button can be pressed again without resolving first.
+            const run = Date.now();
+            for (let index = 1; index <= 4; index++)
+                publish({ key: `test:burst:${run}:${index}`, title: `[TEST] Alert ${index} of 4`, message: 'Burst test. Nothing in the terminal changed.', priority: 'high', target: { kind: 'system' } });
+            return;
+        }
         if (scenario === 'resolve') {
             for (const key of ['test:overstay', 'test:camera', 'test:cloud']) resolve(key);
             publish({ key: 'test:recovery', title: '[TEST] Issues Resolved', message: 'Test alerts are reset. Trigger one again to test a new incident.', priority: 'medium' });
             return;
         }
-        const samples: Record<Exclude<typeof scenario, 'resolve'>, NoticeInput> = {
+        const samples: Record<Exclude<typeof scenario, 'resolve' | 'burst'>, NoticeInput> = {
             overstay: { key: 'test:overstay', title: '[TEST] Overstay Violation', message: 'Demo alert for Bay 1. Its actual occupancy and timer are unchanged.', priority: 'high', target: { kind: 'bay', id: 1 } },
             camera: { key: 'test:camera', title: '[TEST] Camera Disconnected', message: 'Demo alert for Northbound Cam 1. The video keeps running.', priority: 'high', target: { kind: 'camera', id: 1 } },
             cloud: { key: 'test:cloud', title: '[TEST] Cloud Connection Lost', message: 'Demo cloud alert. Open system details to inspect the actual connection status.', priority: 'high', target: { kind: 'system' } },

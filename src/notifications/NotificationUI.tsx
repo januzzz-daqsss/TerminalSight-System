@@ -1,11 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import type { Notice, SystemStatus } from './model';
+import type { BannerEntry, Notice, SystemStatus } from './model';
 
 const BANNER_MS = 7000;
-export function NotificationBanner({ notice, dismiss, inspect }: { notice: Notice; dismiss: (id: string) => void; inspect: (notice: Notice) => void }) {
+
+/**
+ * Floating stack of up to three banners (newest on top), placed over the content just below the
+ * header. Only the banners take pointer events, so nothing underneath moves or stops working.
+ * Animations live in index.css (banner-slot / banner-card / banner-ring).
+ */
+export function NotificationStack({ banners, dismiss, inspect }: { banners: BannerEntry[]; dismiss: (id: string) => void; inspect: (notice: Notice) => void }) {
+    if (!banners.length) return null;
+    return <div data-testid="notification-stack" className="pointer-events-none absolute right-5 top-[4.75rem] z-40 flex w-[min(28rem,calc(100%-2.5rem))] flex-col print:hidden">
+        {banners.map(({ notice, leaving }) => <div key={notice.id} className="banner-slot" data-leaving={leaving || undefined} inert={leaving}>
+            <div className="banner-slot-inner"><NotificationBanner notice={notice} leaving={leaving} dismiss={dismiss} inspect={inspect} /></div>
+        </div>)}
+    </div>;
+}
+
+export function NotificationBanner({ notice, leaving = false, dismiss, inspect }: { notice: Notice; leaving?: boolean; dismiss: (id: string) => void; inspect: (notice: Notice) => void }) {
     const [remaining, setRemaining] = useState(1);
     useEffect(() => {
+        if (leaving) return;  // the exit animation is playing; stop this banner's own timer
         const deadline = performance.now() + BANNER_MS;
         let frame = 0;
         const tick = () => {
@@ -16,10 +32,13 @@ export function NotificationBanner({ notice, dismiss, inspect }: { notice: Notic
         frame = requestAnimationFrame(tick);
         const timeout = setTimeout(() => dismiss(notice.id), BANNER_MS);
         return () => { cancelAnimationFrame(frame); clearTimeout(timeout); };
-    }, [notice.id, dismiss]);
-    return <section role="alert" className="pointer-events-auto relative w-full max-w-lg overflow-hidden rounded-xl border border-amber-300 bg-white shadow-xl">
+    }, [notice.id, dismiss, leaving]);
+    return <section role="alert" className="banner-card pointer-events-auto relative w-full overflow-hidden rounded-xl border border-amber-300 bg-white shadow-xl">
         <div className="flex items-start gap-3 p-4">
-            <AlertTriangle size={20} className="mt-1 shrink-0 text-amber-600" />
+            <span className="relative mt-1 flex shrink-0">
+                <span aria-hidden="true" className={`banner-ring pointer-events-none absolute -inset-1.5 rounded-full border ${notice.priority === 'high' ? 'border-red-500' : 'border-amber-500'}`} />
+                <AlertTriangle size={20} className="relative text-amber-600" />
+            </span>
             <button onClick={() => { inspect(notice); dismiss(notice.id); }} className="flex-1 text-left focus-visible:outline-2 focus-visible:outline-emerald-600">
                 <p className="text-sm font-bold text-slate-900">{notice.title}</p>
                 <p className="mt-1 text-xs text-slate-600">{notice.message}</p>
@@ -31,7 +50,7 @@ export function NotificationBanner({ notice, dismiss, inspect }: { notice: Notic
     </section>;
 }
 
-export function SystemDetails({ system, close, testNotification }: { system: SystemStatus; close: () => void; testNotification: (scenario: 'overstay' | 'camera' | 'cloud' | 'info' | 'resolve') => void }) {
+export function SystemDetails({ system, close, testNotification }: { system: SystemStatus; close: () => void; testNotification: (scenario: 'overstay' | 'camera' | 'cloud' | 'info' | 'resolve' | 'burst') => void }) {
     const closeRef = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -75,7 +94,7 @@ export function SystemDetails({ system, close, testNotification }: { system: Sys
                 <div className="mt-3 flex flex-wrap gap-2">
                     {([
                         ['overstay', 'Test overstay'], ['camera', 'Test camera alert'],
-                        ['cloud', 'Test cloud alert'], ['info', 'Test quiet info'],
+                        ['cloud', 'Test cloud alert'], ['info', 'Test quiet info'], ['burst', 'Test 4 alerts'],
                         ['resolve', 'Resolve test issues'],
                     ] as const).map(([scenario, label]) => <button key={scenario} onClick={() => { testNotification(scenario); close(); }} className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">{label}</button>)}
                 </div>

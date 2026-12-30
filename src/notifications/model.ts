@@ -43,6 +43,40 @@ export const initialSystem: SystemStatus = {
 };
 export type NoticeInput = Omit<Notice, 'id' | 'createdAt' | 'read'>;
 
+/** At most this many banners show at once; a newer one pushes the oldest out. */
+export const BANNER_LIMIT = 3;
+/** Length of the exit animation; a leaving banner is removed after it. */
+export const BANNER_EXIT_MS = 200;
+/** Notices arriving closer together than this count as one burst (one bell wiggle). */
+export const BELL_BURST_MS = 1500;
+
+/** A banner on screen. `leaving` banners play their exit animation, then are removed. */
+export interface BannerEntry { notice: Notice; leaving: boolean }
+
+/** Adds a banner on top (newest first). Past the limit, the oldest showing banners start leaving. */
+export function addBanner(stack: BannerEntry[], notice: Notice, limit = BANNER_LIMIT): BannerEntry[] {
+    const next = [{ notice, leaving: false }, ...stack];
+    const pushedOut = new Set(next.filter(entry => !entry.leaving).slice(limit).map(entry => entry.notice.id));
+    return pushedOut.size ? next.map(entry => pushedOut.has(entry.notice.id) ? { ...entry, leaving: true } : entry) : next;
+}
+/** Starts the exit of every showing banner that matches. Returns the same array when nothing changes. */
+export function leaveBanners(stack: BannerEntry[], match: (notice: Notice) => boolean): BannerEntry[] {
+    let changed = false;
+    const next = stack.map(entry => {
+        if (entry.leaving || !match(entry.notice)) return entry;
+        changed = true;
+        return { ...entry, leaving: true };
+    });
+    return changed ? next : stack;
+}
+export function removeBanner(stack: BannerEntry[], id: string): BannerEntry[] {
+    return stack.filter(entry => entry.notice.id !== id);
+}
+/** True when a notice arriving at `now` starts a new burst (the previous arrival was long enough ago). */
+export function startsBurst(lastArrival: number | null, now: number, gap = BELL_BURST_MS): boolean {
+    return lastArrival === null || now - lastArrival >= gap;
+}
+
 /** One banner per active issue. Resolving an issue rearms its stable key. */
 export class EventGate {
     active = new Set<string>();
