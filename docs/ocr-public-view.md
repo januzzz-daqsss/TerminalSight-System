@@ -1,5 +1,21 @@
 # OCR route recognition and the two public displays
 
+Operational configured feeds now share this OCR pipeline across up to ten bays.
+See [Operational monitoring](operational-multibay.md) for dynamic coverage, the
+ten-bay FIFO crop queue, recording-loop resets and current limitations. Historical
+Bay 1/Bay 6-only descriptions below describe the earlier sample setup.
+
+## Current sample coverage
+
+Both public screens identify the source as a sample-video demonstration. Coverage
+comes from healthy operational camera workers and can include all ten bays.
+Unmapped, offline or stale bays display **Not monitored**, without routes, timers
+or availability claims. Driver ticker
+messages include only covered bays and stop issuing entry/departure instructions
+when updates are unavailable. Covered bays retain the existing route formatting,
+status rules and server-provided timer values. Coverage presentation is defined in
+`src/utils/monitoringCoverage.ts`, which consumes the backend's `monitored` flag.
+
 ## Implemented
 
 Local destination-sign OCR now accompanies the existing YOLO/Shapely sample-video
@@ -11,11 +27,11 @@ The sidebar has matching launch buttons, with Public View immediately above Publ
 ## Files created for this feature
 
 - `config/routes.json`: route IDs, labels, aliases, crop regions, sampling/matching thresholds.
-- `route_recognition.py`: normalization and temporal known-route matching.
-- `route_details.py`: dynamic extra sign labels using per-line confidence, position
+- `backend/ocr/route_recognition.py`: normalization and temporal known-route matching.
+- `backend/ocr/route_details.py`: dynamic extra sign labels using per-line confidence, position
   and repeated readings; no list of allowed secondary destinations.
-- `occupancy.py`: thread-safe session identity, route state, and shared monotonic clock.
-- `ocr_worker.py`: bounded background OCR queue and explicit local-model loading.
+- `backend/state/occupancy.py`: thread-safe session identity, route state, and shared monotonic clock.
+- `backend/ocr/ocr_worker.py`: bounded background OCR queue and explicit local-model loading.
 - `scripts/test_sample_ocr.py`: repeatable real-video OCR diagnostics.
 - `src/components/views/PublicView.tsx`: passenger display at `/public-view`.
 - `src/utils/publicDisplay.ts`: shared passenger/driver status, route and timer formatting.
@@ -25,9 +41,9 @@ The sidebar has matching launch buttons, with Public View immediately above Publ
 
 ## Existing files modified for this feature
 
-- `app.py`: starts OCR alongside detection, exposes `/api/bays`, optional authenticated
+- `backend/server.py`: starts OCR alongside detection, exposes `/api/bays`, optional authenticated
   `/api/ocr/debug`, and OCR health; existing status/timer routes use the same session clock.
-- `detector.py`: optionally returns the vehicle box/class assigned to each bay, preserving
+- `backend/detection/detector.py`: optionally returns the vehicle box/class assigned to each bay, preserving
   the original status-only interface and parking polygons.
 - `requirements.txt`: pinned local OCR dependencies.
 - `src/App.tsx`: one shared polling path for admin and both public routes; public pages
@@ -77,7 +93,8 @@ automatic persistence of vehicle visits remains a separate unfinished integratio
    ends or OCR fails. Overlays are drawn after taking the clean OCR frame copy, so
    their labels cannot be read back into recognition.
 4. At most one crop per bay every 1.5 seconds is submitted. A separate worker keeps at
-   most two pending jobs, replacing obsolete work instead of blocking YOLO.
+   most ten pending jobs, one per bay. Replacing an obsolete crop preserves FIFO
+   order so each bay gets a turn without blocking detection.
 5. OCR lines below 0.65 text confidence are discarded. Text is uppercased, punctuation
    normalized and common digit/letter confusion corrected (for example PANAB0).
 6. Up to 24 observations over 30 seconds are compared with configured route aliases.
@@ -108,8 +125,8 @@ frames cannot submit OCR into the previous vehicle's route. Reacquiring the orig
 vehicle before the grace period ends preserves its timer and clears that candidate.
 Unreadable OCR alone never erases an already confirmed route during the same session.
 
-This update changes `config/routes.json`, `route_recognition.py`, `occupancy.py`,
-`ocr_worker.py`, `detector.py`, `app.py`, `scripts/test_sample_ocr.py`,
+This update changes `config/routes.json`, `backend/ocr/route_recognition.py`, `backend/state/occupancy.py`,
+`backend/ocr/ocr_worker.py`, `backend/detection/detector.py`, `backend/server.py`, `scripts/test_sample_ocr.py`,
 `tests/test_ocr.py` and this document. It adds no dependencies or database changes.
 
 An occupancy UUID binds every OCR job/result to a bay session. A confirmed 5-second
@@ -205,8 +222,10 @@ $env:PYTHONIOENCODING = 'utf-8'
 ```
 
 The sample script writes raw/normalized OCR, candidate, route confidence, session/bay,
-support count and processing time to `docs/ocr-evidence.local/sample-results.json`,
-plus the initial sign crops. This ignored local directory is for development only.
+support count and processing time to `tmp/ocr-evidence/sample-results.json`,
+plus the initial sign crops. This ignored local directory is for development only
+and is created when needed. Use `--output` to choose a different JSON destination;
+sign crops are written alongside it. Earlier results were archived separately.
 The script samples video timestamps rather than changing the running server's state.
 
 For live admin-only debugging, set `TERMINALSIGHT_OCR_DEBUG=1` before starting Flask.
@@ -244,9 +263,9 @@ The automated fixtures verify Departing/Delayed boundaries without waiting 15 mi
   21 seconds did not reset the route/session on reacquisition at 22.5 seconds.
   Some individual reads are still incorrect; temporal aggregation remains essential.
   These are sample-video timestamps, not a promised real-time recognition latency.
-- Only the existing Bay 1 and Bay 6 polygons have real detector coverage. The other
-  bays retain their existing available placeholders; configure cameras/polygons before
-  relying on them operationally.
+- These historical measurements covered the original Bay 1 and Bay 6 recordings.
+  Current coverage depends on configured, healthy workers. They do not establish
+  OCR accuracy for the newer CCTV angles.
 - The supplied clips show static windshield signs, not a validated scrolling LED sign.
   Fragment aggregation passed synthetic sequence tests; real LED refresh/flicker, glare,
   perspective and scrolling speed still require footage-specific calibration.

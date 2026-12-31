@@ -1,5 +1,8 @@
+import type { Bay, ViolationType } from '../types';
+import type { ActivityRecord } from '../activity/api';
+
 export type Priority = 'high' | 'medium' | 'low';
-export type Target = { kind: 'bay' | 'camera'; id: number } | { kind: 'system' };
+export type Target = { kind: 'bay' | 'camera'; id: number } | { kind: 'system' } | { kind: 'activity' };
 export interface Notice {
     id: string;
     key: string;
@@ -40,6 +43,40 @@ export const initialSystem: SystemStatus = {
 };
 export type NoticeInput = Omit<Notice, 'id' | 'createdAt' | 'read'>;
 
+/** At most this many banners show at once; a newer one pushes the oldest out. */
+export const BANNER_LIMIT = 3;
+/** Length of the exit animation; a leaving banner is removed after it. */
+export const BANNER_EXIT_MS = 200;
+/** Notices arriving closer together than this count as one burst (one bell wiggle). */
+export const BELL_BURST_MS = 1500;
+
+/** A banner on screen. `leaving` banners play their exit animation, then are removed. */
+export interface BannerEntry { notice: Notice; leaving: boolean }
+
+/** Adds a banner on top (newest first). Past the limit, the oldest showing banners start leaving. */
+export function addBanner(stack: BannerEntry[], notice: Notice, limit = BANNER_LIMIT): BannerEntry[] {
+    const next = [{ notice, leaving: false }, ...stack];
+    const pushedOut = new Set(next.filter(entry => !entry.leaving).slice(limit).map(entry => entry.notice.id));
+    return pushedOut.size ? next.map(entry => pushedOut.has(entry.notice.id) ? { ...entry, leaving: true } : entry) : next;
+}
+/** Starts the exit of every showing banner that matches. Returns the same array when nothing changes. */
+export function leaveBanners(stack: BannerEntry[], match: (notice: Notice) => boolean): BannerEntry[] {
+    let changed = false;
+    const next = stack.map(entry => {
+        if (entry.leaving || !match(entry.notice)) return entry;
+        changed = true;
+        return { ...entry, leaving: true };
+    });
+    return changed ? next : stack;
+}
+export function removeBanner(stack: BannerEntry[], id: string): BannerEntry[] {
+    return stack.filter(entry => entry.notice.id !== id);
+}
+/** True when a notice arriving at `now` starts a new burst (the previous arrival was long enough ago). */
+export function startsBurst(lastArrival: number | null, now: number, gap = BELL_BURST_MS): boolean {
+    return lastArrival === null || now - lastArrival >= gap;
+}
+
 /** One banner per active issue. Resolving an issue rearms its stable key. */
 export class EventGate {
     active = new Set<string>();
@@ -49,6 +86,48 @@ export class EventGate {
         return true;
     }
     resolve(key: string) { return this.active.delete(key); }
+}
+
+/** Bay alert kinds; the notice key is `${type}:bay:${id}:${sessionId}` (overstay keeps its old prefix). */
+export const BAY_ALERT_TYPES: ViolationType[] = ['overstay', 'wrong_vehicle_type'];
+export const bayAlertPrefix = (type: ViolationType, bayId: number) => `${type}:bay:${bayId}`;
+
+/** One high-priority notice per active backend alert on a monitored bay. Wording comes from the backend. */
+export function bayAlertNotices(bay: Bay): NoticeInput[] {
+    if (bay.monitored === false || bay.status === 'Unmonitored') return [];
+    return (bay.alerts ?? [])
+        .filter(alert => BAY_ALERT_TYPES.includes(alert.type) && alert.title && alert.message)
+        .map(alert => ({
+            key: `${bayAlertPrefix(alert.type, bay.id)}:${bay.sessionId || 'legacy'}`,
+            title: alert.title, message: alert.message, priority: 'high' as const, target: { kind: 'bay' as const, id: bay.id },
+        }));
+}
+
+/**
+ * In-app notification for an important Activity_Log entry, or null for routine entries.
+ * New violations and camera outages are NOT mapped here: they already raise live high-priority
+ * notices from /api/bays and /api/system/status, so mapping them again would duplicate them.
+ */
+export function activityNotice(record: ActivityRecord): NoticeInput | null {
+    const ok = record.status === 'Success';
+    const note = (title: string, priority: Priority, message = record.description): NoticeInput =>
+        ({ key: `activity:${record.logId}`, title, message: message || title, priority, target: { kind: 'activity' } });
+    switch (record.action) {
+        case 'Login':
+            return ok ? null : note('Failed Login Attempt', 'high', `Sign-in rejected for username "${record.user}". Check Activity Logs if this was not you.`);
+        case 'Password change':
+            return note(ok ? 'Password Changed' : 'Password Change Failed', ok ? 'medium' : 'low');
+        case 'Password reset':
+            return note(ok ? 'Password Reset' : 'Password Reset Attempt Failed', 'medium');
+        case 'Stay limit change':
+            return ok ? note('Stay Limit Changed', 'medium') : null;
+        case 'Detection settings change':
+            return ok ? note('Detection Settings Changed', 'low') : null;
+        case 'Camera feed added': case 'Camera feed edited': case 'Camera feed deleted': case 'ROI mapping changed':
+            return ok ? note(record.action.replace(/\b\w/g, c => c.toUpperCase()).replace('Roi', 'ROI'), 'low') : null;
+        default:
+            return null;
+    }
 }
 
 export function cloudEvents(previous: CloudStatus | null, next: CloudStatus): NoticeInput[] {

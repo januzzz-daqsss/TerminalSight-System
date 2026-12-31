@@ -1,0 +1,14 @@
+# Frontend plus the isolated hosted-auth function. Never deploy the local backend.
+*
+!src/
+!src/**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!vercel.json
+!.env.demo
+!api/
+!api/auth/
+!api/auth/authorize.ts

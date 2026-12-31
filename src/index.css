@@ -1,5 +1,25 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap");
 @import "tailwindcss";
+
+/* Mouse devices from 768 px: the hover rail. The exact opposite of DRAWER_QUERY in
+   src/components/layout/sidebarPrefs.ts (phones and touch devices use the drawer). */
+@custom-variant rail (@media (min-width: 768px) and (hover: hover) and (pointer: fine));
+
+/* Fonts are bundled locally so the terminal renders offline (SIL OFL 1.1, see assets/fonts). */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./assets/fonts/Inter-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./assets/fonts/JetBrainsMono-latin.woff2") format("woff2");
+}
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -34,9 +54,74 @@ body,
   white-space: nowrap;
 }
 
+/* Notification banners and bell. Every animation plays once (never loops). */
+@keyframes banner-enter {
+  0% { opacity: 0; transform: translateX(28px); }
+  65% { opacity: 1; transform: translateX(-3px); }  /* slight spring overshoot */
+  100% { opacity: 1; transform: none; }
+}
+@keyframes banner-exit {
+  to { opacity: 0; transform: translateX(28px); }
+}
+@keyframes banner-open {
+  from { grid-template-rows: 0fr; }
+  to { grid-template-rows: 1fr; }
+}
+@keyframes banner-close {
+  from { grid-template-rows: 1fr; }
+  to { grid-template-rows: 0fr; }
+}
+@keyframes banner-ring {
+  from { opacity: 0.35; transform: scale(0.9); }
+  to { opacity: 0; transform: scale(1.9); }
+}
+@keyframes bell-wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  70% { transform: rotate(-5deg); }
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* The slot grows/shrinks its row so the other banners glide into place instead of jumping. */
+.banner-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  animation: banner-open 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.banner-slot[data-leaving] {
+  grid-template-rows: 0fr;
+  animation: banner-close 200ms ease-in both;
+}
+.banner-slot-inner {
+  min-height: 0;
+  /* The card never shows outside its own slot, so banners cannot overlap while one opens or
+     closes. Room for the side shadows sits inside the clip (padding, offset by negative margin). */
+  margin: 0 -32px;
+  padding: 0 32px 10px;  /* 10 px between banners; collapses with the slot */
+  overflow: clip;
+}
+/* The last banner keeps room below for its whole shadow. */
+.banner-slot:last-child .banner-slot-inner { padding-bottom: 40px; margin-bottom: -30px; }
+.banner-card { animation: banner-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.banner-slot[data-leaving] .banner-card { animation: banner-exit 200ms ease-in both; }
+.banner-ring { opacity: 0; animation: banner-ring 600ms ease-out both; }
+.bell-wiggle { transform-origin: 50% 15%; animation: bell-wiggle 400ms ease-in-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Plain fades only: no slide, no gliding, no ring, no wiggle. */
+  .banner-slot,
+  .banner-slot[data-leaving] { grid-template-rows: 1fr; animation: none; }
+  .banner-card { animation: fade-in 200ms ease-out both; }
+  .banner-slot[data-leaving] .banner-card { animation: fade-out 200ms ease-in both; }
+  .banner-ring { display: none; }
+  .bell-wiggle { animation: none; }
+}
+
 @media print {
   @page {
-    size: landscape;
+    size: A4 portrait;
     margin: 1cm;
   }
 
