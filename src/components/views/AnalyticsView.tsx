@@ -2,6 +2,8 @@ import { DEMO_MODE } from '../../demo';
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { AnalyticsPrintReport } from "../reports/AnalyticsPrintReport";
+import { ScrollX, STICKY_FIRST } from "../ui/ScrollX";
+import { AXIS_TICK, CHART_MIN_WIDTH, shortHourLabel } from "../ui/chartAxis";
 import {
     Bus,
     Car,
@@ -172,9 +174,8 @@ const MOCK_DATA_SETS = {
 };
 
 // The hosted build shows the recorded-data snapshot instead; local builds never load that chunk.
-// Phones (below 640 px): sample table rows become small cards with the column name (data-label)
-// above each value. Wider screens and the print report keep the table.
-const CELL = "px-5 py-3 max-sm:block max-sm:p-0 max-sm:before:mb-0.5 max-sm:before:block max-sm:before:text-xs max-sm:before:font-bold max-sm:before:uppercase max-sm:before:tracking-wider max-sm:before:text-slate-500 max-sm:before:content-[attr(data-label)]";
+// Sample table cell padding. Every size keeps the table; narrow screens scroll it sideways (ScrollX).
+const CELL = "px-5 py-3";
 const HostedAnalyticsView = lazy(() => import("../../hosted/HostedAnalyticsView").then(m => ({ default: m.HostedAnalyticsView })));
 
 export function AnalyticsView() {
@@ -418,12 +419,13 @@ function LocalAnalyticsView() {
             </div>
 
             {/* Charts */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 print:flex print:flex-col print:gap-8">
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm print:break-inside-avoid overflow-hidden">
+            {/* Each chart needs about 640 px, so they sit side by side only from 1536 px. */}
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 2xl:grid-cols-2 print:flex print:flex-col print:gap-8">
+                <div className="min-w-0 bg-white p-5 rounded-xl border border-slate-200 shadow-sm print:break-inside-avoid overflow-hidden">
                     <h3 className="text-sm font-bold text-slate-800 mb-4">
                         Sample Vehicle Volume by Time
                     </h3>
-                    <div className="relative w-full h-64 print:h-64">
+                    <ScrollX label="Sample vehicle volume chart"><div className={`relative w-full h-64 print:h-64 ${CHART_MIN_WIDTH}`}>
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
                                 data={currentData.peak}
@@ -438,13 +440,15 @@ function LocalAnalyticsView() {
                                     dataKey="time"
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 10, fill: "#64748b" }}
+                                    tick={AXIS_TICK}
+                                    tickFormatter={shortHourLabel}
+                                    interval={0}
                                     dy={10}
                                 />
                                 <YAxis
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 10, fill: "#64748b" }}
+                                    tick={AXIS_TICK}
                                 />
                                 <RechartsTooltip
                                     cursor={{ fill: "#f1f5f9" }}
@@ -462,10 +466,10 @@ function LocalAnalyticsView() {
                                 />
                             </BarChart>
                         </ResponsiveContainer>
-                    </div>
+                    </div></ScrollX>
                 </div>
 
-                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm print:break-inside-avoid overflow-hidden">
+                <div className="min-w-0 bg-white p-5 rounded-xl border border-slate-200 shadow-sm print:break-inside-avoid overflow-hidden">
                     <div className="flex items-center justify-between mb-4">
                         <h3 className="text-sm font-bold text-slate-800">
                             Sample Avg Loading Duration vs Limit
@@ -474,7 +478,7 @@ function LocalAnalyticsView() {
                             Example 15m Limit
                         </span>
                     </div>
-                    <div className="relative w-full h-64 print:h-64">
+                    <ScrollX label="Sample loading duration chart"><div className={`relative w-full h-64 print:h-64 ${CHART_MIN_WIDTH}`}>
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart
                                 data={currentData.duration}
@@ -489,13 +493,15 @@ function LocalAnalyticsView() {
                                     dataKey="time"
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 10, fill: "#64748b" }}
+                                    tick={AXIS_TICK}
+                                    tickFormatter={shortHourLabel}
+                                    interval={0}
                                     dy={10}
                                 />
                                 <YAxis
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fontSize: 10, fill: "#64748b" }}
+                                    tick={AXIS_TICK}
                                 />
                                 <RechartsTooltip
                                     contentStyle={{
@@ -539,7 +545,7 @@ function LocalAnalyticsView() {
                                 />
                             </LineChart>
                         </ResponsiveContainer>
-                    </div>
+                    </div></ScrollX>
                 </div>
             </div>
 
@@ -582,11 +588,11 @@ function LocalAnalyticsView() {
                         )}
                     </div>
                 </div>
-                <div className="overflow-x-auto print:overflow-visible print:h-auto print:max-h-none">
-                    <table className="w-full text-left border-collapse print:w-full max-sm:block">
-                        <thead className="max-sm:sr-only">
+                <ScrollX label="Sample violation entries table" className="print:h-auto print:max-h-none">
+                    <table className="w-full whitespace-nowrap text-left border-collapse print:w-full">
+                        <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider font-bold">
-                                <th className="px-5 py-3">Violation ID</th>
+                                <th className={`${STICKY_FIRST} bg-slate-50 px-5 py-3`}>Violation ID</th>
                                 <th className="px-5 py-3">Date</th>
                                 <th className="px-5 py-3">Time</th>
                                 <th className="px-5 py-3">Slot ID</th>
@@ -594,23 +600,23 @@ function LocalAnalyticsView() {
                                 <th className="px-5 py-3">Overstay Duration</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-sm max-sm:block">
+                        <tbody className="divide-y divide-slate-100 text-sm">
                             {MOCK_VIOLATION_LOGS.map((log) => (
                                 <tr
                                     key={log.id}
-                                    className="hover:bg-slate-50/50 transition-colors max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-3 max-sm:gap-y-3 max-sm:px-4 max-sm:py-4"
+                                    className="group/row hover:bg-slate-50/50 transition-colors"
                                 >
-                                    <td data-label="Violation ID" className={`${CELL} font-mono font-medium text-slate-700`}>
+                                    <td className={`${STICKY_FIRST} bg-white group-hover/row:bg-slate-50 ${CELL} font-mono font-medium text-slate-700`}>
                                         {log.id}
                                     </td>
-                                    <td data-label="Date" className={`${CELL} text-slate-600`}>{log.date}</td>
-                                    <td data-label="Time" className={`${CELL} text-slate-600`}>{log.time}</td>
-                                    <td data-label="Slot ID" className={CELL}>
+                                    <td className={`${CELL} text-slate-600`}>{log.date}</td>
+                                    <td className={`${CELL} text-slate-600`}>{log.time}</td>
+                                    <td className={CELL}>
                                         <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-slate-100 text-slate-700 font-bold text-xs">
                                             {log.slot}
                                         </span>
                                     </td>
-                                    <td data-label="Vehicle Type" className={CELL}>
+                                    <td className={CELL}>
                                         <div className="flex items-center gap-1.5">
                                             {log.vehicle === "Bus" ? (
                                                 <Bus size={14} className="text-amber-500" />
@@ -622,7 +628,7 @@ function LocalAnalyticsView() {
                                             </span>
                                         </div>
                                     </td>
-                                    <td data-label="Overstay Duration" className={`${CELL} max-sm:col-span-2`}>
+                                    <td className={CELL}>
                                         <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 font-semibold text-xs px-2.5 py-1 rounded-full border border-red-100">
                                             <Timer size={12} />
                                             {log.overstay}
@@ -632,7 +638,7 @@ function LocalAnalyticsView() {
                             ))}
                         </tbody>
                     </table>
-                </div>
+                </ScrollX>
             </div>
         </div>
         {typeof document !== "undefined" && createPortal(
