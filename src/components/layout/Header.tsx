@@ -1,11 +1,13 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, MapPin, Bell, Check, Mail, Menu } from 'lucide-react';
 import { startsBurst } from '../../notifications/model';
+import { OPEN_SHIFT, SLIDE_MOTION } from './sidebarPrefs';
 import type { Notice } from '../../notifications/model';
 
-export function Header({ title, clock, date, notices, markRead, markUnread, markAllRead, inspect, onMenu, menuOpen = false }: {
+export function Header({ title, clock, date, notices, markRead, markUnread, markAllRead, inspect, onMenu, menuOpen = false, railOpen = false }: {
     title: string; clock: string; date: string; notices: Notice[];
-    /** Phones: opens the navigation drawer. */ onMenu?: () => void; menuOpen?: boolean;
+    /** Phones and touch devices: opens the navigation drawer. */ onMenu?: () => void; menuOpen?: boolean;
+    /** Tablets and up: the sidebar rail is open over the page; the title moves right with it. */ railOpen?: boolean;
     markRead: (id: string) => void; markUnread: (id: string) => void; markAllRead: () => void; inspect: (notice: Notice) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -34,8 +36,8 @@ export function Header({ title, clock, date, notices, markRead, markUnread, mark
     // Phones show hours and minutes only ("09:15 PM"); tablets and up show seconds and the date.
     const shortClock = clock.replace(/^(\d{1,2}:\d{2}):\d{2}/, '$1');
     return <header className="relative z-50 flex h-16 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 shadow-sm sm:gap-4 sm:px-6">
-        {onMenu && <button type="button" onClick={onMenu} aria-label="Open menu" aria-controls="admin-drawer" aria-expanded={menuOpen} className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 md:hidden"><Menu size={22} /></button>}
-        <div className="min-w-0 flex-1"><h1 className="truncate text-base font-bold leading-tight text-slate-800">{title}</h1><p className="flex items-center gap-1 truncate text-[11px] text-slate-400"><MapPin size={10} className="shrink-0" />Panabo City Bus Terminal</p></div>
+        {onMenu && <button type="button" onClick={onMenu} aria-label="Open menu" aria-controls="admin-drawer" aria-expanded={menuOpen} className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 rail:hidden"><Menu size={22} /></button>}
+        <div data-testid="header-title" className={`min-w-0 flex-1 transition-[margin] ${SLIDE_MOTION}`} style={{ marginLeft: railOpen ? OPEN_SHIFT : 0 }}><h1 className="truncate text-base font-bold leading-tight text-slate-800">{title}</h1><p className="flex items-center gap-1 truncate text-[11px] text-slate-400"><MapPin size={10} className="shrink-0" />Panabo City Bus Terminal</p></div>
         <span className="shrink-0 font-mono text-sm font-bold text-slate-800 md:hidden">{shortClock}</span>
         <div className="hidden flex-col items-end md:flex"><span className="font-mono text-sm font-bold text-slate-800">{clock}</span><span className="text-[11px] text-slate-400">{date}</span></div>
         <div ref={panel} className="relative">

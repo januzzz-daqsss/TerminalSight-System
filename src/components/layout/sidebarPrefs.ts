@@ -1,57 +1,25 @@
-// Admin sidebar preferences: collapsed rail and "Expand on hover" (peek).
-// Pure helpers: the caller passes the storage, or null in the hosted demo (memory only).
+// Admin sidebar sizes and timing. Mouse devices from 768 px show the collapsed rail, which opens over
+// the content on hover or keyboard focus; phones and touch devices use a slide-in drawer. Nothing is saved.
 
-export const SIDEBAR_KEY = 'terminalsight-sidebar';
-/** Below this window width the sidebar starts collapsed until the user chooses. */
-export const NARROW_WIDTH = 1024;
-/** Up to this window width (phones) the sidebar is a slide-in drawer instead of a rail. Matches Tailwind's md breakpoint. */
-export const DRAWER_QUERY = '(max-width: 767px)';
+/** The sidebar is a slide-in drawer (opened from the header's menu button) on phone-width windows and on
+ *  any device without hover or with a coarse pointer (touch tablets), whatever its width. The header's
+ *  `rail:` CSS variant in index.css is the exact opposite of this query; keep the two in step. */
+export const DRAWER_QUERY = '(max-width: 767px), (hover: none), (pointer: coarse)';
 export const RAIL_WIDTH = 68;
 export const FULL_WIDTH = 256;
-/** Hover delay before peeking, and delay before closing after the pointer leaves (ms). */
+/** How far the open sidebar reaches past the rail; the header title moves by the same amount. */
+export const OPEN_SHIFT = FULL_WIDTH - RAIL_WIDTH;
+/** Hover delay before opening, and delay before closing after the pointer leaves (ms). */
 export const PEEK_OPEN_MS = 180;
 export const PEEK_CLOSE_MS = 300;
+/** Shared by the sidebar and the header title so both move together; instant with reduced motion. */
+export const SLIDE_MOTION = 'duration-200 ease-out motion-reduce:transition-none';
 
-export interface SidebarPrefs {
-    collapsed: boolean;
-    hoverPeek: boolean;
-}
+/** Key of the old saved "collapsed / expand on hover" choice. It is no longer read. */
+export const OLD_SIDEBAR_KEY = 'terminalsight-sidebar';
 
-type ReadStore = Pick<Storage, 'getItem'>;
-type WriteStore = Pick<Storage, 'setItem'>;
-
-export function defaultSidebarPrefs(viewportWidth: number): SidebarPrefs {
-    return { collapsed: viewportWidth < NARROW_WIDTH, hoverPeek: false };
-}
-
-/** Saved JSON → preferences; anything missing or invalid falls back to the defaults. */
-export function parseSidebarPrefs(raw: string | null, viewportWidth: number): SidebarPrefs {
-    const fallback = defaultSidebarPrefs(viewportWidth);
-    if (!raw) return fallback;
-    try {
-        const value = JSON.parse(raw);
-        return {
-            collapsed: typeof value?.collapsed === 'boolean' ? value.collapsed : fallback.collapsed,
-            hoverPeek: typeof value?.hoverPeek === 'boolean' ? value.hoverPeek : fallback.hoverPeek,
-        };
-    } catch {
-        return fallback;
-    }
-}
-
-export function readSidebarPrefs(storage: ReadStore | null, viewportWidth: number): SidebarPrefs {
-    if (!storage) return defaultSidebarPrefs(viewportWidth);
-    try {
-        return parseSidebarPrefs(storage.getItem(SIDEBAR_KEY), viewportWidth);
-    } catch {
-        return defaultSidebarPrefs(viewportWidth);
-    }
-}
-
-/** Best effort: a full or blocked storage keeps the choice for this page only. */
-export function writeSidebarPrefs(storage: WriteStore | null, prefs: SidebarPrefs): void {
+/** Best effort: removes the old saved choice. Missing, blocked or absent storage is ignored. */
+export function forgetOldSidebarPrefs(storage: Pick<Storage, 'removeItem'> | null): void {
     if (!storage) return;
-    try {
-        storage.setItem(SIDEBAR_KEY, JSON.stringify({ collapsed: prefs.collapsed, hoverPeek: prefs.hoverPeek }));
-    } catch { /* optional */ }
+    try { storage.removeItem(OLD_SIDEBAR_KEY); } catch { /* optional */ }
 }

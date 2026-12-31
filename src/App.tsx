@@ -61,9 +61,11 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
     const [liveDataReady, setLiveDataReady] = useState(false);
     const [showSystem, setShowSystem] = useState(false);
     const closeSystem = useCallback(() => setShowSystem(false), []);
-    // Phones: the navigation drawer opened from the header's menu button.
+    // Phones and touch devices: the navigation drawer opened from the header's menu button.
     const [drawerOpen, setDrawerOpen] = useState(false);
     const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+    // Tablets and up: the rail is open (hover or keyboard focus); the header title moves with it.
+    const [railOpen, setRailOpen] = useState(false);
     const [focusTarget, setFocusTarget] = useState<{ target: Target; nonce: number } | null>(null);
     const notifications = useNotifications(bays, access.canOperateTerminal && !isPublic, liveDataReady);
     const inspectNotice = (notice: Notice) => {
@@ -181,6 +183,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                 setActiveTab={setActiveTab}
                 drawerOpen={drawerOpen}
                 onDrawerClose={closeDrawer}
+                onOpenChange={setRailOpen}
                 onLogout={() => {
                     if (hostedLogout) { hostedLogout(); return; }
                     if (DEMO_MODE) { window.location.replace('/'); return; }
@@ -206,6 +209,7 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     inspect={inspectNotice}
                     onMenu={() => setDrawerOpen(true)}
                     menuOpen={drawerOpen}
+                    railOpen={railOpen}
                 />
 
                 {hostedLogout && <p role="status" className="px-3 py-2 bg-emerald-50 text-emerald-900 sm:px-5">Hosted administrator · Recorded-data snapshot (read-only) · No live terminal synchronization</p>}

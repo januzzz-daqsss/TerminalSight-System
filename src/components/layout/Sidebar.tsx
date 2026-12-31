@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { FocusEvent, PointerEvent } from "react";
 import { DEMO_MODE } from '../../demo';
 import type { SystemStatus } from "../../notifications/model";
 import {
@@ -10,19 +10,17 @@ import {
     Settings,
     Bus,
     Wifi,
+    Cloud,
     ChevronRight,
     MonitorUp,
     Users,
     ExternalLink,
     LogOut,
     History,
-    PanelLeftClose,
-    PanelLeftOpen,
     X,
 } from "lucide-react";
 import {
-    DRAWER_QUERY, FULL_WIDTH, PEEK_CLOSE_MS, PEEK_OPEN_MS, RAIL_WIDTH, NARROW_WIDTH,
-    readSidebarPrefs, writeSidebarPrefs, type SidebarPrefs,
+    DRAWER_QUERY, FULL_WIDTH, PEEK_CLOSE_MS, PEEK_OPEN_MS, RAIL_WIDTH, SLIDE_MOTION, forgetOldSidebarPrefs,
 } from "./sidebarPrefs";
 
 export const NAV_ITEMS = [
@@ -36,7 +34,7 @@ export const NAV_ITEMS = [
 
 const NAV_ID = "admin-sidebar-nav";
 // Width and label fades; switched off when the system asks for reduced motion.
-const MOTION = "duration-200 ease-out motion-reduce:transition-none";
+const MOTION = SLIDE_MOTION;
 
 // The hosted demo never touches browser storage (memory only).
 function sidebarStorage(): Storage | null {
@@ -44,11 +42,7 @@ function sidebarStorage(): Storage | null {
     try { return window.localStorage; } catch { return null; }
 }
 
-function viewportWidth(): number {
-    return typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : NARROW_WIDTH;
-}
-
-/** True on phone-width windows. Server rendering and tests (no matchMedia) get the rail layout. */
+/** True on phone-width windows and touch devices (DRAWER_QUERY). Server rendering and tests (no matchMedia) get the rail layout. */
 function useDrawerLayout(): boolean {
     const query = () => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DRAWER_QUERY) : null;
     const [drawer, setDrawer] = useState(() => query()?.matches ?? false);
@@ -63,6 +57,23 @@ function useDrawerLayout(): boolean {
     return drawer;
 }
 
+type Tone = "ok" | "warn" | "bad";
+const DOT: Record<Tone, string> = { ok: "bg-emerald-400", warn: "bg-amber-400", bad: "bg-red-400" };
+const TEXT: Record<Tone, string> = { ok: "text-emerald-400", warn: "text-amber-400", bad: "text-red-400" };
+
+/** Status box text and colours. Green: online or connected. Yellow: not configured, checking, unknown
+ *  or the hosted demo. Red: offline or a sync error. Uses the existing status values only. */
+export function systemTones(system: SystemStatus, demo = DEMO_MODE): { local: [string, Tone]; cloud: [string, Tone] } {
+    if (demo) return { local: ["Demo only", "warn"], cloud: ["Not connected", "warn"] };
+    const local: Tone = system.local === "Online" ? "ok" : system.local === "Offline" ? "bad" : "warn";
+    // Without the local backend the cloud state is unknown.
+    if (system.local !== "Online") return { local: [system.local, local], cloud: ["Unknown", "warn"] };
+    const { connection, state } = system.cloud;
+    const cloud: Tone = state === "Sync Error" || connection === "Offline" ? "bad"
+        : connection === "Online" ? "ok" : "warn";
+    return { local: [system.local, local], cloud: [state, cloud] };
+}
+
 function isFocusVisible(element: EventTarget | null): boolean {
     try { return element instanceof Element && element.matches(":focus-visible"); } catch { return false; }
 }
@@ -74,7 +85,8 @@ export function Sidebar({
     onLogout,
     system,
     onSystemDetails,
-    initialPrefs,
+    initialOpen = false,
+    onOpenChange,
     drawerOpen = false,
     onDrawerClose,
 }: {
@@ -84,19 +96,20 @@ export function Sidebar({
     onLogout: () => void;
     system: SystemStatus;
     onSystemDetails: () => void;
-    /** Tests only: start from these preferences instead of reading storage. */
-    initialPrefs?: SidebarPrefs;
-    /** Phones only: whether the slide-in drawer is open (opened from the header's menu button). */
+    /** Tests only: render the rail already opened. */
+    initialOpen?: boolean;
+    /** Tablets and up: called when the rail opens or closes, so the header title can move with it. */
+    onOpenChange?: (open: boolean) => void;
+    /** Phones and touch devices: whether the slide-in drawer is open (opened from the header's menu button). */
     drawerOpen?: boolean;
     onDrawerClose?: () => void;
 }) {
-    const [prefs, setPrefs] = useState<SidebarPrefs>(() => initialPrefs ?? readSidebarPrefs(sidebarStorage(), viewportWidth()));
-    // Peek: the collapsed rail temporarily shown at full width as an overlay.
-    const [peek, setPeek] = useState(false);
+    // Tablets and up: the sidebar is always the rail; "peek" shows it at full width over the content.
+    const [peek, setPeek] = useState(initialOpen);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const panel = useRef<HTMLElement>(null);
     const closeButton = useRef<HTMLButtonElement>(null);
-    // Phones: a drawer over the content. Tablets and up: the rail / expanded sidebar as before.
+    // Phones and touch devices: a drawer over the content. Mouse devices from 768 px: the hover rail.
     const drawer = useDrawerLayout();
     const shown = drawer && drawerOpen;
     // Kept in a ref so the clock's once-a-second re-render does not re-run the focus effect below.
@@ -104,10 +117,26 @@ export function Sidebar({
     useEffect(() => { closeDrawerRef.current = onDrawerClose; });
     const closeDrawer = () => closeDrawerRef.current?.();
 
-    const collapsed = prefs.collapsed;
-    const open = drawer || !collapsed || peek; // labels visible
+    const railOpen = !drawer && peek;
+    const open = drawer || peek; // labels visible
     const clearTimer = () => { clearTimeout(timer.current); timer.current = undefined; };
     useEffect(() => clearTimer, []);
+    // The old saved "collapsed / expand on hover" choice is no longer used; remove it once.
+    useEffect(() => { forgetOldSidebarPrefs(sidebarStorage()); }, []);
+    // Switching to the phone drawer closes the rail.
+    useEffect(() => { if (drawer) { clearTimer(); setPeek(false); } }, [drawer]);
+    // Tell the header whether the rail is open. A layout effect runs before the browser paints,
+    // so the header title starts moving in the same frame as the sidebar.
+    const openChangeRef = useRef(onOpenChange);
+    useEffect(() => { openChangeRef.current = onOpenChange; });
+    useLayoutEffect(() => { openChangeRef.current?.(railOpen); }, [railOpen]);
+    // Escape closes the open rail wherever focus is.
+    useEffect(() => {
+        if (!railOpen) return;
+        const escape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") { clearTimer(); setPeek(false); } };
+        document.addEventListener("keydown", escape);
+        return () => document.removeEventListener("keydown", escape);
+    }, [railOpen]);
     // Turning a phone to a wider layout closes the drawer, so it does not reappear later.
     useEffect(() => { if (!drawer && drawerOpen) closeDrawerRef.current?.(); }, [drawer, drawerOpen]);
     // Open drawer: focus moves in, Tab stays inside, Escape closes, and focus returns afterwards.
@@ -134,52 +163,40 @@ export function Sidebar({
     }, [shown]);
 
     const closePeek = () => { clearTimer(); setPeek(false); };
-    const update = (change: Partial<SidebarPrefs>) => {
-        const next = { ...prefs, ...change };
-        setPrefs(next);
-        writeSidebarPrefs(sidebarStorage(), next);
-    };
-    // Expanding (also from a peek) pins the sidebar open; collapsing returns to the rail.
-    const toggle = () => { closePeek(); update({ collapsed: !collapsed }); };
 
-    // Mouse only: touch and pen have no hover, so they use the toggle.
+    // Mouse only: a touch or pen tap would open the rail and press a button at the same time.
     const onPointerEnter = (event: PointerEvent) => {
-        if (drawer || !collapsed || !prefs.hoverPeek || event.pointerType !== "mouse") return;
+        if (drawer || event.pointerType !== "mouse") return;
         clearTimer();
         timer.current = setTimeout(() => setPeek(true), PEEK_OPEN_MS);
     };
     const onPointerLeave = (event: PointerEvent) => {
-        if (drawer || !collapsed || event.pointerType !== "mouse") return;
+        if (drawer || event.pointerType !== "mouse") return;
         clearTimer();
         timer.current = setTimeout(() => setPeek(false), PEEK_CLOSE_MS);
     };
     // Keyboard focus in the rail shows the labels; a mouse click does not (no :focus-visible).
     const onFocus = (event: FocusEvent) => {
-        if (!drawer && collapsed && isFocusVisible(event.target)) { clearTimer(); setPeek(true); }
+        if (!drawer && isFocusVisible(event.target)) { clearTimer(); setPeek(true); }
     };
     const onBlur = (event: FocusEvent) => {
-        if (!drawer && collapsed && !panel.current?.contains(event.relatedTarget as Node | null)) closePeek();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape" && peek) closePeek();
+        if (!drawer && !panel.current?.contains(event.relatedTarget as Node | null)) closePeek();
     };
 
     const label = (text: string) => (
         <span className={`flex-1 text-left whitespace-nowrap transition-opacity ${MOTION} ${open ? "opacity-100" : "opacity-0"}`}>{text}</span>
     );
     const tip = (text: string) => (open ? undefined : text);
-    const localState = DEMO_MODE ? "Demo only" : system.local;
-    const cloudState = DEMO_MODE ? 'Not connected' : system.local === 'Online' ? system.cloud.state : 'Unknown';
-    const localOk = system.local === 'Online' && !DEMO_MODE;
+    const { local: [localState, localTone], cloud: [cloudState, cloudTone] } = systemTones(system);
     const logoutLabel = hostedAdmin ? "Sign Out" : DEMO_MODE ? "Back to Sign In" : "Log Out";
     const profileLabel = hostedAdmin ? "Hosted administrator" : DEMO_MODE ? "Demo visitor" : "Admin";
 
     return (
-        // The slot reserves layout space; peeking widens only the panel, so the content never moves.
+        // The slot reserves the rail's space; opening widens only the panel, so the content never moves.
         // On phones the slot takes no space and the panel slides in over the content.
         <div
-            className={`relative shrink-0 print-hide transition-[width] ${MOTION}`}
-            style={{ width: drawer ? 0 : collapsed ? RAIL_WIDTH : FULL_WIDTH }}
+            className="relative shrink-0 print-hide"
+            style={{ width: drawer ? 0 : RAIL_WIDTH }}
         >
             {shown && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[55] bg-slate-900/50" style={{ animation: "fade-in 200ms ease-out both" }} />}
             <aside
@@ -189,36 +206,33 @@ export function Sidebar({
                 role={shown ? "dialog" : undefined}
                 aria-modal={shown ? true : undefined}
                 inert={drawer && !drawerOpen}
-                data-collapsed={collapsed}
-                data-peek={peek}
+                data-open={railOpen}
                 data-drawer={drawer || undefined}
                 onPointerEnter={onPointerEnter}
                 onPointerLeave={onPointerLeave}
                 onFocus={onFocus}
                 onBlur={onBlur}
-                onKeyDown={onKeyDown}
                 className={drawer
                     ? `fixed inset-y-0 left-0 z-[60] flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-transform ${MOTION} ${drawerOpen ? "translate-x-0 shadow-2xl shadow-black/40" : "-translate-x-full"}`
-                    : `absolute inset-y-0 left-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-[width,box-shadow] ${MOTION} ${peek ? "shadow-2xl shadow-black/40" : ""}`}
+                    // Above the header (z-50), so the whole panel, logo block included, opens as one.
+                    : `absolute inset-y-0 left-0 z-[51] flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-[width,box-shadow] ${MOTION} ${peek ? "shadow-2xl shadow-black/40" : ""}`}
                 style={{ width: open ? FULL_WIDTH : RAIL_WIDTH }}
             >
-                {/* Branding and collapse toggle */}
-                <div className={`border-b border-slate-700/60 py-6 ${open ? "px-6" : "px-4"}`}>
-                    <div className={`flex gap-3 ${open ? "items-center" : "flex-col items-center"}`}>
+                {/* Branding: one row in both states, so the logo stays put while the panel widens. */}
+                <div className="border-b border-slate-700/60 px-4 py-6">
+                    <div className="flex items-center gap-3">
                         <div className="w-9 h-9 shrink-0 rounded-lg bg-emerald-600 flex items-center justify-center shadow-lg" title={tip("TerminalSight Admin Console")}>
                             <Bus size={18} className="text-white" />
                         </div>
-                        {open && (
-                            <div className="flex-1 min-w-0 whitespace-nowrap">
-                                <p className="text-white font-bold text-sm leading-tight">
-                                    TerminalSight
-                                </p>
-                                <p className="text-slate-400 text-[10px] tracking-widest uppercase">
-                                    Admin Console
-                                </p>
-                            </div>
-                        )}
-                        {drawer ? <button
+                        <div aria-hidden={!open || undefined} className={`flex-1 min-w-0 whitespace-nowrap transition-opacity ${MOTION} ${open ? "opacity-100" : "opacity-0"}`}>
+                            <p className="text-white font-bold text-sm leading-tight">
+                                TerminalSight
+                            </p>
+                            <p className="text-slate-400 text-[10px] tracking-widest uppercase">
+                                Admin Console
+                            </p>
+                        </div>
+                        {drawer && <button
                             ref={closeButton}
                             type="button"
                             onClick={closeDrawer}
@@ -227,16 +241,6 @@ export function Sidebar({
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-400"
                         >
                             <X size={20} />
-                        </button> : <button
-                            type="button"
-                            onClick={toggle}
-                            aria-expanded={!collapsed}
-                            aria-controls={NAV_ID}
-                            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                            className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-400"
-                        >
-                            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
                         </button>}
                     </div>
                 </div>
@@ -247,18 +251,24 @@ export function Sidebar({
                     disabled={DEMO_MODE}
                     aria-label="Open local and cloud system status"
                     title={tip(`Local System: ${localState} · Cloud Sync: ${cloudState}`)}
-                    className={`mt-4 rounded-lg bg-slate-800 text-left text-xs hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-400 ${open ? "mx-4 space-y-2 px-3 py-3" : "mx-3 flex justify-center py-3"}`}
+                    className={`mt-4 rounded-lg bg-slate-800 text-left text-xs hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-400 ${open ? "mx-4 space-y-2 px-3 py-3" : "mx-3 flex flex-col items-center gap-3 py-3"}`}
                 >
                     {open ? (
                         <>
-                            <div className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="flex items-center gap-2 text-slate-300"><Wifi size={12} />Local System</span><span className={system.local === 'Online' ? 'text-emerald-400' : 'text-amber-400'}>{localState}</span></div>
-                            <div className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="text-slate-300">Cloud Sync</span><span className={system.cloud.state === 'Synced' && system.local === 'Online' ? 'text-emerald-400' : 'text-amber-400'}>{cloudState}</span></div>
+                            <div className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="flex items-center gap-2 text-slate-300"><Wifi size={12} />Local System</span><span data-tone={localTone} className={TEXT[localTone]}>{localState}</span></div>
+                            <div className="flex items-center justify-between gap-2 whitespace-nowrap"><span className="flex items-center gap-2 text-slate-300"><Cloud size={12} />Cloud Sync</span><span data-tone={cloudTone} className={TEXT[cloudTone]}>{cloudState}</span></div>
                         </>
                     ) : (
-                        <span className="relative text-slate-300">
-                            <Wifi size={16} />
-                            <span aria-hidden="true" className={`absolute -right-1 -top-1 h-2 w-2 rounded-full ${localOk ? "bg-emerald-400" : "bg-amber-400"}`} />
-                        </span>
+                        <>
+                            <span className="relative text-slate-300">
+                                <Wifi size={16} />
+                                <span aria-hidden="true" data-tone={localTone} className={`absolute -right-1 -top-1 h-2 w-2 rounded-full ${DOT[localTone]}`} />
+                            </span>
+                            <span className="relative text-slate-300">
+                                <Cloud size={16} />
+                                <span aria-hidden="true" data-tone={cloudTone} className={`absolute -right-1 -top-1 h-2 w-2 rounded-full ${DOT[cloudTone]}`} />
+                            </span>
+                        </>
                     )}
                 </button>
 
@@ -319,19 +329,6 @@ export function Sidebar({
                         </button>
                     </div>
                 </nav>
-
-                {open && !drawer && (
-                    <label className="flex items-center justify-between gap-2 px-4 py-2 border-t border-slate-700/60 text-[11px] text-slate-400 whitespace-nowrap cursor-pointer">
-                        <span>Expand on hover when collapsed</span>
-                        <input
-                            type="checkbox"
-                            role="switch"
-                            checked={prefs.hoverPeek}
-                            onChange={(event) => update({ hoverPeek: event.target.checked })}
-                            className="h-4 w-4 accent-emerald-500"
-                        />
-                    </label>
-                )}
 
                 {/* Footer */}
                 <div className="px-4 py-4 border-t border-slate-700/60">

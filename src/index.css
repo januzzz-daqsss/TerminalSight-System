@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Mouse devices from 768 px: the hover rail. The exact opposite of DRAWER_QUERY in
+   src/components/layout/sidebarPrefs.ts (phones and touch devices use the drawer). */
+@custom-variant rail (@media (min-width: 768px) and (hover: hover) and (pointer: fine));
+
 /* Fonts are bundled locally so the terminal renders offline (SIL OFL 1.1, see assets/fonts). */
 @font-face {
   font-family: "Inter";
