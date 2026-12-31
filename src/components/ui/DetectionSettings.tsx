@@ -38,7 +38,7 @@ export function DetectionSettings() {
     };
     return <>
         <button onClick={() => { dialog.current?.showModal(); void request(false); }}
-            className="px-4 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-100">
+            className="px-4 py-1.5 max-sm:min-h-11 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-100">
             AI Detection
         </button>
         <dialog ref={dialog} aria-labelledby="detection-title" onCancel={event => { if (busy) event.preventDefault(); }}
@@ -62,8 +62,8 @@ export function DetectionSettings() {
             {(error || status?.error) && <p role="alert" className="mt-3 text-sm text-red-700">{error || status?.error}</p>}
             <p role="status" className="mt-3 text-sm text-emerald-700">{busy ? 'Loading… Please keep this window open.' : message}</p>
             <div className="mt-5 flex justify-end gap-3">
-                <button disabled={busy} onClick={() => dialog.current?.close()} className="rounded-lg px-4 py-2 text-sm border border-slate-300 disabled:opacity-50">Close</button>
-                <button disabled={busy || !status || status.loading} onClick={() => void request(true)} className="rounded-lg px-4 py-2 text-sm bg-emerald-600 text-white font-semibold disabled:opacity-50">Apply</button>
+                <button disabled={busy} onClick={() => dialog.current?.close()} className="rounded-lg px-4 py-2 max-sm:min-h-11 text-sm border border-slate-300 disabled:opacity-50">Close</button>
+                <button disabled={busy || !status || status.loading} onClick={() => void request(true)} className="rounded-lg px-4 py-2 max-sm:min-h-11 text-sm bg-emerald-600 text-white font-semibold disabled:opacity-50">Apply</button>
             </div>
         </dialog>
     </>;

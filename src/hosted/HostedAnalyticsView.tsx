@@ -58,16 +58,16 @@ export function HostedAnalyticsView({ initial }: { initial?: HostedSnapshot }) {
 
             <div className="flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => downloadCsv(occupancyCsv(snapshot.occupancy), `TerminalSight_RecordedOccupancy_${fileDate}.csv`)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 max-sm:min-h-11 text-sm font-semibold text-white hover:bg-slate-700">
                     <Download size={16} /> Download Occupancy Logs (CSV, {snapshot.occupancy.length} rows)
                 </button>
                 <button type="button" onClick={() => downloadCsv(violationsCsv(snapshot.violations), `TerminalSight_RecordedViolations_${fileDate}.csv`)}
-                    className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
+                    className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 max-sm:min-h-11 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">
                     <Download size={16} /> Download Violations (CSV, {snapshot.violations.length} rows)
                 </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
                 {cards.map(card => (
                     <div key={card.label} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-2">
                         <div className="flex items-center gap-2 text-emerald-600">{card.icon}
@@ -78,7 +78,7 @@ export function HostedAnalyticsView({ initial }: { initial?: HostedSnapshot }) {
                 ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5">
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                     <h3 className="text-sm font-bold text-slate-800 mb-4">Arrivals by Hour of Day (PHT)</h3>
                     <div className="h-64"><ResponsiveContainer width="100%" height="100%">
@@ -92,9 +92,9 @@ export function HostedAnalyticsView({ initial }: { initial?: HostedSnapshot }) {
                     </ResponsiveContainer></div>
                 </div>
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <h3 className="text-sm font-bold text-slate-800">Avg Stay by Hour (minutes)</h3>
-                        <span className="text-[10px] font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                        <span className="text-[10px] max-sm:text-xs font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-200">
                             Limits: Bus {stayLimitsMinutes.Bus}m · UV {stayLimitsMinutes['UV Express']}m</span>
                     </div>
                     <div className="h-64"><ResponsiveContainer width="100%" height="100%">
@@ -113,26 +113,26 @@ export function HostedAnalyticsView({ initial }: { initial?: HostedSnapshot }) {
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                 <h3 className="px-5 py-4 border-b border-slate-200 text-sm font-bold text-slate-800">Visits by Bay and Vehicle Type</h3>
-                <table className="w-full text-left text-sm">
+                <div className="overflow-x-auto"><table className="w-full text-left text-sm">
                     <thead><tr className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                        <th className="px-5 py-3">Bay</th><th className="px-5 py-3">Direction</th>
-                        <th className="px-5 py-3">Allowed vehicle</th><th className="px-5 py-3">Recorded visits</th>
+                        <th className="px-3 sm:px-5 py-3">Bay</th><th className="px-3 sm:px-5 py-3">Direction</th>
+                        <th className="px-3 sm:px-5 py-3">Allowed vehicle</th><th className="px-3 sm:px-5 py-3">Recorded visits</th>
                     </tr></thead>
                     <tbody className="divide-y divide-slate-100">
                         {snapshot.bays.map(bay => (
                             <tr key={bay.slotId}>
-                                <td className="px-5 py-2 font-semibold text-slate-700">Bay {bay.bay}</td>
-                                <td className="px-5 py-2 text-slate-600">{bay.direction}</td>
-                                <td className="px-5 py-2 text-slate-600">{bay.allowedVehicleType}</td>
-                                <td className="px-5 py-2 text-slate-700">{summary.visitsByBay.find(row => row.bay === bay.bay)?.visits ?? 0}</td>
+                                <td className="px-3 sm:px-5 py-2 font-semibold text-slate-700">Bay {bay.bay}</td>
+                                <td className="px-3 sm:px-5 py-2 text-slate-600">{bay.direction}</td>
+                                <td className="px-3 sm:px-5 py-2 text-slate-600">{bay.allowedVehicleType}</td>
+                                <td className="px-3 sm:px-5 py-2 text-slate-700">{summary.visitsByBay.find(row => row.bay === bay.bay)?.visits ?? 0}</td>
                             </tr>
                         ))}
                     </tbody>
                     <tfoot><tr className="bg-slate-50 text-xs text-slate-600">
-                        <td className="px-5 py-2" colSpan={4}>By vehicle type: Bus {bus.visits} visits ({bus.completedOverLimit} completed over the limit) ·
+                        <td className="px-3 sm:px-5 py-2" colSpan={4}>By vehicle type: Bus {bus.visits} visits ({bus.completedOverLimit} completed over the limit) ·
                             UV Express {uv.visits} visits ({uv.completedOverLimit} completed over the limit)</td>
                     </tr></tfoot>
-                </table>
+                </table></div>
             </div>
         </div>
     );

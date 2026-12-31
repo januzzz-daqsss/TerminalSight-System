@@ -60,17 +60,17 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                 </span>
 
                 {isAvailable && (
-                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-emerald-500 text-white px-2 py-0.5 rounded-full">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] max-sm:text-xs font-semibold bg-emerald-500 text-white px-2 py-0.5 rounded-full">
                         <CheckCircle2 size={10} /> Available
                     </span>
                 )}
                 {isOccupied && (
-                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] max-sm:text-xs font-semibold bg-amber-500 text-white px-2 py-0.5 rounded-full">
                         <Timer size={10} /> Occupied
                     </span>
                 )}
                 {isOverstaying && (
-                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-red-600 text-white px-2 py-0.5 rounded-full animate-pulse">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] max-sm:text-xs font-semibold bg-red-600 text-white px-2 py-0.5 rounded-full animate-pulse">
                         <ShieldAlert size={10} /> Overstaying
                     </span>
                 )}
@@ -85,7 +85,7 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                     <p className="text-emerald-700 font-semibold text-sm mt-1">
                         Open Slot
                     </p>
-                    <p className="text-emerald-500 text-[11px]">Ready for entry</p>
+                    <p className="text-emerald-500 text-[11px] max-sm:text-xs">Ready for entry</p>
                 </div>
             )}
 
@@ -117,7 +117,7 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                             className={`mt-0.5 shrink-0 ${isOccupied ? "text-amber-500" : "text-red-500"}`}
                         />
                         <span
-                            className={`line-clamp-3 min-w-0 break-words text-[11px] ${isOccupied ? "text-amber-700" : "text-red-700"}`}
+                            className={`line-clamp-3 min-w-0 break-words text-[11px] max-sm:text-xs ${isOccupied ? "text-amber-700" : "text-red-700"}`}
                         >
                             {routeLabel(bay)}
                         </span>
@@ -135,18 +135,18 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                             className={`flex flex-wrap items-baseline justify-end gap-x-1 font-mono text-sm font-bold ${isOccupied ? "text-amber-800" : "text-red-800"}`}
                         >
                             {isOccupied
-                                ? <>{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] font-semibold">remaining</span></>
-                                : <>-{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] font-semibold">overstayed</span></>}
+                                ? <>{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] max-sm:text-xs font-semibold">remaining</span></>
+                                : <>-{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] max-sm:text-xs font-semibold">overstayed</span></>}
                         </span>
                     </div>
 
                     {wrongType && (
                         <div role="status" title={wrongType.message} className="flex flex-col gap-0.5 rounded-lg border-2 border-amber-600 bg-white px-3 py-1.5 text-amber-800">
-                            <span className="flex items-center gap-1.5 text-[10px] font-bold tracking-wide uppercase">
+                            <span className="flex items-center gap-1.5 text-[10px] max-sm:text-xs font-bold tracking-wide uppercase">
                                 <AlertTriangle size={12} /> {wrongType.title}
                             </span>
                             {bay.allowedVehicleType && (
-                                <span className="text-[11px] font-semibold">Allowed: {bay.allowedVehicleType}</span>
+                                <span className="text-[11px] max-sm:text-xs font-semibold">Allowed: {bay.allowedVehicleType}</span>
                             )}
                         </div>
                     )}
@@ -154,7 +154,7 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                     {isOverstaying && (
                         <div className="flex items-center gap-1.5 bg-red-600 text-white rounded-lg px-2 sm:px-3 py-1.5">
                             <Activity size={12} className="shrink-0 animate-pulse" />
-                            <span className="min-w-0 text-[10px] font-bold leading-tight tracking-wide uppercase">
+                            <span className="min-w-0 text-[10px] max-sm:text-xs font-bold leading-tight tracking-wide uppercase">
                                 Audio Alert Triggered
                             </span>
                         </div>

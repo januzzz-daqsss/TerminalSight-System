@@ -44,7 +44,7 @@ export function NotificationBanner({ notice, leaving = false, dismiss, inspect }
                 <p className="mt-1 text-xs text-slate-600">{notice.message}</p>
                 <span className="mt-1 block text-xs text-emerald-700">View details</span>
             </button>
-            <button aria-label="Dismiss notification" onClick={() => dismiss(notice.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 max-sm:-m-2 max-sm:p-3"><X size={16} /></button>
+            <button aria-label="Dismiss notification" onClick={() => dismiss(notice.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 max-sm:-m-2.5 max-sm:p-3.5"><X size={16} /></button>
         </div>
         <div className="h-1 bg-amber-100" aria-hidden="true"><div className="h-full origin-left bg-amber-500" style={{ transform: `scaleX(${remaining})` }} /></div>
     </section>;

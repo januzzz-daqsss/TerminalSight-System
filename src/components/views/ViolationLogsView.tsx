@@ -48,6 +48,11 @@ const sortValue = (log: ViolationRecord, key: SortKey): string | number => {
     }
 };
 
+// Phones (below 640 px): each row becomes a small card and each cell shows its column name
+// (data-label) above the value. Tablets and wider keep the table; printing (A4, about 718 px) too.
+const CELL = "px-4 py-3 2xl:px-6 2xl:py-4 max-sm:block max-sm:p-0 max-sm:before:mb-0.5 max-sm:before:block max-sm:before:text-xs max-sm:before:font-bold max-sm:before:uppercase max-sm:before:tracking-wider max-sm:before:text-slate-500 max-sm:before:content-[attr(data-label)]";
+const SELECT = "bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500 max-sm:min-h-11 max-sm:w-full max-sm:px-2 min-w-0";
+
 const STATUS_STYLE: Record<AlertStatus, string> = {
     Active: "text-red-600",
     Resolved: "text-emerald-600",
@@ -179,10 +184,10 @@ export function ViolationLogsView() {
     };
 
     return (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[calc(100vh-120px)]">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col md:h-[calc(100vh-120px)]">
             {/* Header & Controls */}
-            <div className="p-5 border-b border-slate-200 space-y-4 flex-shrink-0">
-                <div className="flex items-center justify-between">
+            <div className="p-4 sm:p-5 border-b border-slate-200 space-y-4 flex-shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 className="text-slate-800 font-bold text-lg">Violation Logs</h2>
                         <p className="text-slate-500 text-sm">
@@ -193,7 +198,7 @@ export function ViolationLogsView() {
                         <button
                             onClick={() => setRefreshKey((key) => key + 1)}
                             disabled={DEMO_MODE}
-                            className="flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-50 px-3 py-2 rounded-lg text-sm font-bold transition-colors border border-slate-200 disabled:opacity-50"
+                            className="flex items-center gap-2 bg-white text-slate-600 hover:bg-slate-50 px-3 py-2 max-sm:min-h-11 rounded-lg text-sm font-bold transition-colors border border-slate-200 disabled:opacity-50"
                         >
                             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
                             Refresh
@@ -201,7 +206,7 @@ export function ViolationLogsView() {
                         <button
                             onClick={handleExportCSV}
                             disabled={filteredLogs.length === 0}
-                            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-lg text-sm font-bold transition-colors border border-emerald-100 disabled:opacity-50"
+                            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2 max-sm:min-h-11 rounded-lg text-sm font-bold transition-colors border border-emerald-100 disabled:opacity-50"
                         >
                             <Download size={16} />
                             Export CSV
@@ -227,8 +232,8 @@ export function ViolationLogsView() {
                 )}
 
                 {/* Filters */}
-                <div className="flex items-center gap-3">
-                    <div className="relative flex-1 max-w-sm">
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center">
+                    <div className="relative col-span-2 sm:flex-1 sm:min-w-[220px] sm:max-w-sm">
                         <Search
                             size={16}
                             className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -238,13 +243,13 @@ export function ViolationLogsView() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search by Slot ID or Status..."
-                            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-shadow"
+                            className="w-full pl-9 pr-4 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-shadow"
                         />
                     </div>
                     <select
                         value={zoneFilter}
                         onChange={(e) => setZoneFilter(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={SELECT}
                     >
                         <option>All Terminal Zones</option>
                         <option>Northbound</option>
@@ -253,7 +258,7 @@ export function ViolationLogsView() {
                     <select
                         value={vehicleFilter}
                         onChange={(e) => setVehicleFilter(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={SELECT}
                     >
                         <option>All Vehicle Classes</option>
                         <option>Bus</option>
@@ -262,7 +267,7 @@ export function ViolationLogsView() {
                     <select
                         value={typeFilter}
                         onChange={(e) => setTypeFilter(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={SELECT}
                     >
                         <option>All Violations</option>
                         {Object.entries(VIOLATION_LABELS).map(([value, label]) => (
@@ -272,7 +277,7 @@ export function ViolationLogsView() {
                     <select
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
-                        className="bg-slate-50 border border-slate-200 text-slate-700 font-medium text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        className={SELECT}
                     >
                         <option>All Statuses</option>
                         <option>Active</option>
@@ -284,8 +289,8 @@ export function ViolationLogsView() {
 
             {/* Table */}
             <div className="flex-1 overflow-auto">
-                <table className="w-full text-left border-collapse min-w-[800px]">
-                    <thead className="sticky top-0 bg-slate-100 shadow-sm z-10">
+                <table className="w-full text-left border-collapse sm:min-w-[760px] max-sm:block">
+                    <thead className="sticky top-0 bg-slate-100 shadow-sm z-10 max-sm:sr-only">
                         <tr className="border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider font-bold">
                             {([
                                 { key: "timestamp", label: "Timestamp" },
@@ -299,7 +304,7 @@ export function ViolationLogsView() {
                                 <th
                                     key={col.key}
                                     onClick={() => handleSort(col.key)}
-                                    className="px-6 py-4 cursor-pointer hover:bg-slate-200 hover:text-slate-800 transition-colors group select-none"
+                                    className="px-4 py-3 2xl:px-6 2xl:py-4 cursor-pointer hover:bg-slate-200 hover:text-slate-800 transition-colors group select-none"
                                 >
                                     <div className="flex items-center gap-1">
                                         {col.label}
@@ -313,10 +318,10 @@ export function ViolationLogsView() {
                             ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
+                    <tbody className="divide-y divide-slate-100 text-sm max-sm:block">
                         {currentLogs.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
+                                <td colSpan={7} className="px-6 py-10 text-center text-slate-500 max-sm:block">
                                     {loading ? "Loading violation records..."
                                         : DEMO_MODE && logs.length === 0 && !filters.direction && !filters.vehicle_type && !filters.status && !filters.type
                                             ? "No violation alerts were recorded when this snapshot was taken."
@@ -328,9 +333,9 @@ export function ViolationLogsView() {
                             <tr
                                 key={log.alertId}
                                 title={log.message}
-                                className={`${idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"} hover:bg-emerald-50/30 transition-colors`}
+                                className={`${idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"} hover:bg-emerald-50/30 transition-colors max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:gap-y-3 max-sm:px-4 max-sm:py-4`}
                             >
-                                <td className="px-6 py-4">
+                                <td data-label="Timestamp" className={`${CELL} max-sm:col-span-2`}>
                                     <div className="flex items-center gap-2 text-slate-600">
                                         <Calendar size={14} className="text-slate-400" />
                                         <span className="font-medium whitespace-nowrap">
@@ -338,12 +343,12 @@ export function ViolationLogsView() {
                                         </span>
                                     </div>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Slot ID" className={CELL}>
                                     <span className="font-semibold text-slate-700">
                                         {slotLabel(log)}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Vehicle Type" className={CELL}>
                                     <span
                                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${log.vehicleType === "Bus"
                                                 ? "bg-blue-50 text-blue-700 border-blue-200"
@@ -358,17 +363,17 @@ export function ViolationLogsView() {
                                         {log.vehicleType}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Violation" className={CELL}>
                                     <span className="font-semibold text-slate-700 whitespace-nowrap">
                                         {VIOLATION_LABELS[log.violationType]}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Time Limit" className={CELL}>
                                     <span className="text-slate-500 font-medium">
                                         {log.limitMinutes != null ? `${log.limitMinutes} mins` : "—"}
                                     </span>
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Overstay Duration" className={CELL}>
                                     {log.violationType === "overstay" ? (
                                         <span className="inline-flex items-center gap-1 bg-red-50 text-red-700 font-bold text-xs px-2.5 py-1 rounded-full border border-red-200">
                                             <Timer size={12} />
@@ -380,7 +385,7 @@ export function ViolationLogsView() {
                                         </span>
                                     )}
                                 </td>
-                                <td className="px-6 py-4">
+                                <td data-label="Status" className={CELL}>
                                     <span className={`text-xs font-bold flex items-center gap-1.5 ${STATUS_STYLE[log.status]}`}>
                                         {log.status === "Resolved" && <CheckCircle2 size={14} />}
                                         {log.status === "Active" && <AlertTriangle size={14} />}
@@ -395,7 +400,7 @@ export function ViolationLogsView() {
             </div>
 
             {/* Pagination */}
-            <div className="p-4 border-t border-slate-200 flex items-center justify-between bg-slate-50/80 flex-shrink-0">
+            <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/80 flex-shrink-0">
                 <span className="text-sm text-slate-500 font-medium">
                     Showing{" "}
                     <strong className="text-slate-700">
@@ -411,7 +416,7 @@ export function ViolationLogsView() {
                     <button
                         disabled={currentPage === 1}
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        className="flex items-center gap-1 px-3 py-1.5 border border-slate-200 bg-white rounded text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
+                        className="flex items-center gap-1 px-3 py-1.5 max-sm:min-h-11 max-sm:px-4 border border-slate-200 bg-white rounded text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
                     >
                         <ChevronLeft size={16} />
                         Previous
@@ -419,7 +424,7 @@ export function ViolationLogsView() {
                     <button
                         disabled={currentPage === totalPages || totalPages === 0}
                         onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        className="flex items-center gap-1 px-3 py-1.5 border border-slate-200 bg-white rounded text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
+                        className="flex items-center gap-1 px-3 py-1.5 max-sm:min-h-11 max-sm:px-4 border border-slate-200 bg-white rounded text-sm font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-50"
                     >
                         Next
                         <ChevronRight size={16} />

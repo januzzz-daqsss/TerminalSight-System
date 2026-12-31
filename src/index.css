@@ -92,10 +92,14 @@ body,
 }
 .banner-slot-inner {
   min-height: 0;
-  padding-bottom: 8px;  /* 8 px between banners; collapses with the slot */
+  /* The card never shows outside its own slot, so banners cannot overlap while one opens or
+     closes. Room for the side shadows sits inside the clip (padding, offset by negative margin). */
+  margin: 0 -32px;
+  padding: 0 32px 10px;  /* 10 px between banners; collapses with the slot */
   overflow: clip;
-  overflow-clip-margin: 32px;  /* keep the card shadow visible */
 }
+/* The last banner keeps room below for its whole shadow. */
+.banner-slot:last-child .banner-slot-inner { padding-bottom: 40px; margin-bottom: -30px; }
 .banner-card { animation: banner-enter 300ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 .banner-slot[data-leaving] .banner-card { animation: banner-exit 200ms ease-in both; }
 .banner-ring { opacity: 0; animation: banner-ring 600ms ease-out both; }

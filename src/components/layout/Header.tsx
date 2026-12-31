@@ -55,8 +55,8 @@ export function Header({ title, clock, date, notices, markRead, markUnread, mark
                             <time className="mt-1 block text-[10px] text-slate-400">{new Date(notice.createdAt).toLocaleString()}</time>
                         </button>
                         {notice.read
-                            ? <button aria-label={`Mark ${notice.title} as unread`} title="Mark as unread" onClick={() => markUnread(notice.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 max-sm:p-2.5"><Mail size={14} /></button>
-                            : <button aria-label={`Mark ${notice.title} as read`} title="Mark as read" onClick={() => markRead(notice.id)} className="rounded p-1 text-emerald-700 hover:bg-emerald-100 max-sm:p-2.5"><Check size={14} /></button>}
+                            ? <button aria-label={`Mark ${notice.title} as unread`} title="Mark as unread" onClick={() => markUnread(notice.id)} className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 max-sm:-m-1 max-sm:p-[15px]"><Mail size={14} /></button>
+                            : <button aria-label={`Mark ${notice.title} as read`} title="Mark as read" onClick={() => markRead(notice.id)} className="rounded p-1 text-emerald-700 hover:bg-emerald-100 max-sm:-m-1 max-sm:p-[15px]"><Check size={14} /></button>}
                     </div>)}
                 </div>
             </section>}

@@ -233,7 +233,7 @@ export function SettingsView() {
 
             <div className="flex-1 space-y-6 pb-6">
                 {/* Card 1: Queue & Timer Configurations */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
                     <div className="flex items-center gap-2 text-emerald-600 mb-4">
                         <Sliders size={20} />
                         <h3 className="text-base font-bold text-slate-800">
@@ -246,7 +246,7 @@ export function SettingsView() {
                                 {stayMessage}
                             </p>
                         )}
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
                             {(["Bus", "UV Express"] as const).map((vehicle) => (
                                 <div key={vehicle}>
                                     <label htmlFor={`max-stay-${vehicle}`} className="block text-sm font-semibold text-slate-700 mb-1.5">
@@ -261,7 +261,7 @@ export function SettingsView() {
                                         value={stayInput[vehicle]}
                                         disabled={!DEMO_MODE && !stayLoaded}
                                         onChange={(e) => { if (!DEMO_MODE) setStayInput((prev) => ({ ...prev, [vehicle]: e.target.value })); }}
-                                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
+                                        className="w-full px-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-60"
                                     />
                                     <p className="text-xs text-slate-500 mt-1">
                                         Overstay alert after this time ({STAY_MINUTES.min}-{STAY_MINUTES.max}). Saved on the terminal and applied at once.
@@ -269,7 +269,7 @@ export function SettingsView() {
                                 </div>
                             ))}
                         </div>
-                        <div className="flex items-center justify-between pt-2">
+                        <div className="flex items-center justify-between gap-4 pt-2">
                             <div>
                                 <h4 className="text-sm font-semibold text-slate-700">
                                     Enable Auto-Reset on Vehicle Exit
@@ -279,7 +279,7 @@ export function SettingsView() {
                                     departure.
                                 </p>
                             </div>
-                            <label className="relative inline-flex items-center cursor-pointer">
+                            <label className="relative inline-flex shrink-0 items-center cursor-pointer max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:content-['']">
                                 <input
                                     type="checkbox"
                                     checked={settings.autoReset}
@@ -293,7 +293,7 @@ export function SettingsView() {
                 </div>
 
                 {/* Card 2: Audio PA System Settings */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
                     <div className="flex items-center gap-2 text-emerald-600 mb-4">
                         <Volume2 size={20} />
                         <h3 className="text-base font-bold text-slate-800">
@@ -301,7 +301,7 @@ export function SettingsView() {
                         </h3>
                     </div>
                     <div className="space-y-5 max-w-2xl">
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
                             <div>
                                 <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                                     Warning Trigger Time (Minutes)
@@ -312,7 +312,7 @@ export function SettingsView() {
                                     onChange={(e) =>
                                         handleChange("warningTime", parseInt(e.target.value) || 0)
                                     }
-                                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full px-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                                 <p className="text-xs text-slate-500 mt-1">
                                     Trigger voice alert when X minutes remain.
@@ -330,7 +330,7 @@ export function SettingsView() {
                                     <select
                                         value={settings.language}
                                         onChange={(e) => handleChange("language", e.target.value)}
-                                        className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none"
+                                        className="w-full pl-9 pr-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 appearance-none"
                                     >
                                         <option value="bisaya">Bisaya / Cebuano</option>
                                         <option value="tagalog">Tagalog</option>
@@ -369,7 +369,7 @@ export function SettingsView() {
                                 id="test-pa-btn"
                                 onClick={handleTestPA}
                                 disabled={isTestingPA}
-                                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all duration-300 border shadow-sm ${isTestingPA
+                                className={`flex items-center gap-2 px-4 py-2 max-sm:min-h-11 rounded-lg text-sm font-semibold transition-all duration-300 border shadow-sm ${isTestingPA
                                         ? "bg-emerald-50 text-emerald-400 border-emerald-200 cursor-not-allowed"
                                         : "bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 hover:border-emerald-300 text-slate-700 border-slate-200 hover:scale-105"
                                     }`}
@@ -382,7 +382,7 @@ export function SettingsView() {
                 </div>
 
                 {/* Card 3: Cloud Synchronization Settings */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
                     <div className="flex items-center gap-2 text-emerald-600 mb-4">
                         <Cloud size={20} />
                         <h3 className="text-base font-bold text-slate-800">
@@ -390,7 +390,7 @@ export function SettingsView() {
                         </h3>
                     </div>
                     <div className="space-y-5 max-w-2xl">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-4">
                             <div>
                                 <h4 className="text-sm font-semibold text-slate-700">
                                     Enable Remote Cloud Sync
@@ -399,7 +399,7 @@ export function SettingsView() {
                                     Sync local detection data to central cloud dashboard.
                                 </p>
                             </div>
-                            <label className="relative inline-flex items-center cursor-pointer">
+                            <label className="relative inline-flex shrink-0 items-center cursor-pointer max-sm:before:absolute max-sm:before:-inset-2.5 max-sm:before:content-['']">
                                 <input
                                     type="checkbox"
                                     checked={settings.cloudSync}
@@ -425,7 +425,7 @@ export function SettingsView() {
                                     onChange={(e) =>
                                         handleChange("syncInterval", parseInt(e.target.value) || 0)
                                     }
-                                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full pl-9 pr-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
                         </div>
@@ -443,7 +443,7 @@ export function SettingsView() {
                 </div>
 
                 {/* Card 4: Account Security & Access Settings */}
-                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6">
                     <div className="flex items-center gap-2 text-emerald-600 mb-4">
                         <User size={20} />
                         <h3 className="text-base font-bold text-slate-800">
@@ -468,7 +468,7 @@ export function SettingsView() {
                                     type="text"
                                     value={newUsername}
                                     onChange={(e) => setNewUsername(e.target.value)}
-                                    className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                    className="w-full pl-9 pr-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
                         </div>
@@ -488,7 +488,7 @@ export function SettingsView() {
                                             placeholder="Required to make changes"
                                             value={oldPassword}
                                             onChange={(e) => setOldPassword(e.target.value)}
-                                            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                            className="w-full pl-9 pr-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                         />
                                     </div>
                                 </div>
@@ -504,7 +504,7 @@ export function SettingsView() {
                                             placeholder="Leave blank to keep current password"
                                             value={newPassword}
                                             onChange={(e) => setNewPassword(e.target.value)}
-                                            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                            className="w-full pl-9 pr-3 py-2 max-sm:min-h-11 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
                                         />
                                     </div>
                                     
@@ -523,7 +523,7 @@ export function SettingsView() {
                                                 <div className={`flex-1 rounded-full ${strength.score >= 5 ? strength.color : 'bg-slate-200'}`}></div>
                                             </div>
                                             
-                                            <ul className="text-[11px] font-medium space-y-1">
+                                            <ul className="text-[11px] max-sm:text-xs font-medium space-y-1">
                                                 <li className={/[a-z]/.test(newPassword) ? "text-emerald-600" : "text-slate-500"}>✓ At least one lowercase letter</li>
                                                 <li className={/[A-Z]/.test(newPassword) ? "text-emerald-600" : "text-slate-500"}>✓ At least one uppercase letter</li>
                                                 <li className={/[0-9]/.test(newPassword) ? "text-emerald-600" : "text-slate-500"}>✓ At least one numeric digit (0-9)</li>
@@ -540,7 +540,7 @@ export function SettingsView() {
                             <button
                                 onClick={handleAccountUpdate}
                                 disabled={accountStatus === "saving"}
-                                className="flex items-center gap-2 px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-bold transition-all duration-300 hover:scale-105 shadow-md shadow-slate-200"
+                                className="flex items-center gap-2 px-6 py-2.5 max-sm:min-h-11 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-bold transition-all duration-300 hover:scale-105 shadow-md shadow-slate-200"
                             >
                                 {accountStatus === "saving" ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                                 Update Account Credentials
@@ -551,7 +551,7 @@ export function SettingsView() {
             </div>
 
             {/* Sticky Footer */}
-            <div className="sticky bottom-0 -mx-5 -mb-5 px-5 py-4 bg-white/90 backdrop-blur-sm border-t border-slate-200 flex justify-end gap-3 rounded-b-2xl shadow-[0_-4px_6px_-1px_rgb(0,0,0,0.05)]">
+            <div className="sticky bottom-0 -mx-3 -mb-3 px-3 sm:-mx-5 sm:-mb-5 sm:px-5 py-4 bg-white/90 backdrop-blur-sm border-t border-slate-200 flex justify-end gap-3 rounded-b-2xl shadow-[0_-4px_6px_-1px_rgb(0,0,0,0.05)]">
                 <button
                     onClick={handleReset}
                     className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all duration-300 hover:scale-105 border border-slate-200"

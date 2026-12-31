@@ -12,8 +12,8 @@ import { IntegratedSamplePreview } from '../ui/IntegratedSamplePreview';
 import { OperationalCameraPreview } from '../ui/OperationalCameraPreview';
 import { operationalClient, type OperationalStatus } from '../../cameras/operationalCamera';
 
-const inputClass = 'w-full mt-1 rounded-lg border border-slate-300 bg-white p-2.5 focus-visible:outline-2 focus-visible:outline-emerald-600';
-const actionClass = 'rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed';
+const inputClass = 'w-full mt-1 rounded-lg border border-slate-300 bg-white p-2.5 max-sm:min-h-11 focus-visible:outline-2 focus-visible:outline-emerald-600';
+const actionClass = 'rounded-lg border border-slate-200 px-3 py-2 max-sm:min-h-11 text-sm font-semibold hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed';
 const dialogClass = 'm-auto w-[min(94vw,720px)] max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-7 shadow-xl backdrop:bg-slate-950/60';
 
 export function BayLabelSelector({ direction, bays, onChange }: {
@@ -23,7 +23,7 @@ export function BayLabelSelector({ direction, bays, onChange }: {
         <p className="text-xs text-slate-500 mb-3">Choose the terminal direction above to enable its bays. Saved ROI assignments are separate.</p>
         <div className="space-y-3">{(['northbound', 'southbound'] as const).map(group => <fieldset key={group} disabled={direction !== group} className="disabled:opacity-50">
             <legend className="text-xs font-semibold capitalize mb-2">{group} · Bays {group === 'northbound' ? '1–5' : '6–10'}</legend>
-            <div className="flex flex-wrap gap-3">{Array.from({ length: 5 }, (_, i) => i + (group === 'northbound' ? 1 : 6)).map(bay => <label key={bay} className="flex items-center gap-2 rounded border border-slate-200 p-2 text-sm"><input type="checkbox" checked={bays.includes(bay)} onChange={e => onChange(e.target.checked ? [...bays, bay] : bays.filter(b => b !== bay))} />Bay {bay}</label>)}</div>
+            <div className="flex flex-wrap gap-3">{Array.from({ length: 5 }, (_, i) => i + (group === 'northbound' ? 1 : 6)).map(bay => <label key={bay} className="flex items-center gap-2 rounded border border-slate-200 p-2 max-sm:p-3 text-sm"><input type="checkbox" checked={bays.includes(bay)} onChange={e => onChange(e.target.checked ? [...bays, bay] : bays.filter(b => b !== bay))} />Bay {bay}</label>)}</div>
         </fieldset>)}</div>
     </fieldset>;
 }
@@ -198,8 +198,8 @@ export function CameraZonesView({ health, localOnline, focusedCamera, canConfigu
                                 : <p className="text-sm text-amber-700">Recording unavailable. Select another video or restore the original file.</p>}
                         {feed.kind === 'sample' && feed.roiStatus !== 'valid' && <p className="text-xs text-slate-500">{feed.roiStatus === 'invalid' ? 'Saved mapping is invalid or unavailable. Edit the feed to select a compatible mapping.' : 'No parking-bay mapping. Video playback only.'}</p>}
                         {feed.kind === 'sample' && feed.roiStatus === 'valid' && !camera && <p className="text-xs text-slate-500">{operationalError || 'Waiting for the local operational camera manager.'}</p>}
-                        <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="rounded p-1 hover:bg-emerald-50 disabled:opacity-50" disabled={!editable || busy || loading || !!error} onClick={() => openEditor(feed)}><Pencil className="inline mr-1" size={14} />Edit</button>
-                            <button type="button" className="rounded p-1 text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={!editable || busy || loading || !!error} onClick={() => { setRemovingLegacy(null); setRemoving(feed); setFormError(''); removal.current?.showModal(); }}><Trash2 className="inline mr-1" size={14} />Remove</button>
+                        <div className="flex flex-wrap gap-3 text-xs"><button type="button" className="rounded p-1 max-sm:min-h-11 max-sm:px-3 hover:bg-emerald-50 disabled:opacity-50" disabled={!editable || busy || loading || !!error} onClick={() => openEditor(feed)}><Pencil className="inline mr-1" size={14} />Edit</button>
+                            <button type="button" className="rounded p-1 max-sm:min-h-11 max-sm:px-3 text-red-700 hover:bg-red-50 disabled:opacity-50" disabled={!editable || busy || loading || !!error} onClick={() => { setRemovingLegacy(null); setRemoving(feed); setFormError(''); removal.current?.showModal(); }}><Trash2 className="inline mr-1" size={14} />Remove</button>
                             {editable && !camera && video && canMonitorRecording(feed) && monitoringFeed !== feed.id && <button type="button" className="ml-auto rounded border border-emerald-300 px-2 py-1 text-emerald-800" onClick={() => setMonitoringFeed(feed.id)}>Open diagnostic preview</button>}
                         </div>
                     </div>
@@ -211,7 +211,7 @@ export function CameraZonesView({ health, localOnline, focusedCamera, canConfigu
         {editable && <>
             <dialog ref={editor} className={dialogClass} aria-labelledby="feed-editor-title" onCancel={e => { if (busy) e.preventDefault(); }}>
                 <form onSubmit={save} className="space-y-4">
-                    <div className="flex justify-between gap-3"><h3 id="feed-editor-title" className="font-bold text-lg">{editing ? 'Edit' : 'Add'} {draft.kind === 'live' ? 'IP camera' : 'sample feed'}</h3><button type="button" disabled={busy} onClick={() => editor.current?.close()} aria-label="Close feed editor"><X /></button></div>
+                    <div className="flex justify-between gap-3"><h3 id="feed-editor-title" className="font-bold text-lg">{editing ? 'Edit' : 'Add'} {draft.kind === 'live' ? 'IP camera' : 'sample feed'}</h3><button type="button" disabled={busy} onClick={() => editor.current?.close()} aria-label="Close feed editor" className="rounded max-sm:-m-2.5 max-sm:p-2.5"><X /></button></div>
                     <fieldset disabled={busy} className="space-y-4">
                         {editingLegacy !== null && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Display settings only. Renaming or relabeling this card does not move its physical ROI, change its source, or reconfigure its operational worker.</p>}
                         <label className="block text-sm font-semibold">Feed name<input autoFocus required maxLength={80} className={inputClass} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
@@ -229,7 +229,7 @@ export function CameraZonesView({ health, localOnline, focusedCamera, canConfigu
                 </form>
             </dialog>
             <dialog ref={picker} className={dialogClass} aria-labelledby="video-picker-title" onClose={() => setSelectedVideo('')}>
-                <div className="flex justify-between mb-4"><h3 id="video-picker-title" className="text-lg font-bold">Select a sample video</h3><button type="button" aria-label="Close video selection" onClick={() => picker.current?.close()}><X /></button></div>
+                <div className="flex justify-between mb-4"><h3 id="video-picker-title" className="text-lg font-bold">Select a sample video</h3><button type="button" aria-label="Close video selection" className="rounded max-sm:-m-2.5 max-sm:p-2.5" onClick={() => picker.current?.close()}><X /></button></div>
                 <p className="text-sm text-slate-500 mb-3">Local recordings from sample-CCTV and sample-videos. Preview support depends on your browser and video codec.</p>
                 {!videos.length && <p>No supported recordings found. Add files to the local sample directories, close this dialog and refresh the list.</p>}
                 <div className="max-h-52 overflow-y-auto space-y-2 mb-4">{videos.map(video => <label key={video.id} className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer ${selectedVideo === video.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-200'}`}><input className="mt-1" type="radio" name="sample-video" value={video.id} checked={selectedVideo === video.id} onChange={() => setSelectedVideo(video.id)} /><span className="min-w-0"><span className="block text-sm font-semibold break-all">{video.filename}</span><span className="text-xs text-slate-500">{video.directory}</span></span></label>)}</div>

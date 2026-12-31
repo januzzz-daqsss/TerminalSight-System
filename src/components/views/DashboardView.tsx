@@ -23,7 +23,7 @@ export function DetectionFeed() {
                         Sample Detections
                     </h2>
                 </div>
-                <span className="text-[10px] text-slate-600 font-semibold bg-slate-100 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] max-sm:text-xs text-slate-600 font-semibold bg-slate-100 px-2 py-0.5 rounded-full">
                     Sample data
                 </span>
             </div>
@@ -63,7 +63,7 @@ export function DetectionFeed() {
                                 {d.vehicle} — Slot {d.slot}
                             </p>
                             <p
-                                className={`text-[11px] font-medium ${d.action.includes("Overstay")
+                                className={`text-[11px] max-sm:text-xs font-medium ${d.action.includes("Overstay")
                                         ? "text-red-500"
                                         : "text-slate-400"
                                     }`}
@@ -71,7 +71,7 @@ export function DetectionFeed() {
                                 {d.action}
                             </p>
                         </div>
-                        <span className="text-[10px] text-slate-400 font-mono flex-shrink-0">
+                        <span className="text-[10px] max-sm:text-xs text-slate-400 font-mono flex-shrink-0">
                             {d.time}
                         </span>
                     </div>

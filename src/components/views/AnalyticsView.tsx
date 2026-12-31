@@ -172,6 +172,9 @@ const MOCK_DATA_SETS = {
 };
 
 // The hosted build shows the recorded-data snapshot instead; local builds never load that chunk.
+// Phones (below 640 px): sample table rows become small cards with the column name (data-label)
+// above each value. Wider screens and the print report keep the table.
+const CELL = "px-5 py-3 max-sm:block max-sm:p-0 max-sm:before:mb-0.5 max-sm:before:block max-sm:before:text-xs max-sm:before:font-bold max-sm:before:uppercase max-sm:before:tracking-wider max-sm:before:text-slate-500 max-sm:before:content-[attr(data-label)]";
 const HostedAnalyticsView = lazy(() => import("../../hosted/HostedAnalyticsView").then(m => ({ default: m.HostedAnalyticsView })));
 
 export function AnalyticsView() {
@@ -279,7 +282,7 @@ function LocalAnalyticsView() {
 
     return (<>
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-slate-800 font-bold text-lg">
                         Analytics Dashboard · Sample Data
@@ -294,7 +297,7 @@ function LocalAnalyticsView() {
                             aria-label="Sample chart period"
                             value={dateRange}
                             onChange={(e) => setDateRange(e.target.value as any)}
-                            className="appearance-none flex items-center gap-2 bg-white border border-slate-200 text-slate-600 pl-9 pr-8 py-1.5 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                            className="appearance-none flex items-center gap-2 bg-white border border-slate-200 text-slate-600 pl-9 pr-8 py-1.5 max-sm:min-h-11 rounded-lg text-sm font-medium hover:bg-slate-50 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
                         >
                             <option value="Today">Sample: Today</option>
                             <option value="Last 7 Days">Sample: Last 7 Days</option>
@@ -318,7 +321,7 @@ function LocalAnalyticsView() {
                     onClick={handleExportOccupancy}
                     disabled={DEMO_MODE || isExporting}
                     aria-busy={isExporting}
-                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
+                    className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-4 py-2 max-sm:min-h-11 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-600"
                 >
                     {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
                     {isExporting ? "Exporting..." : "Export Saved Occupancy Records (CSV)"}
@@ -329,7 +332,7 @@ function LocalAnalyticsView() {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-5">
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-2 print:break-inside-avoid">
                     <div className="flex items-center gap-2 text-emerald-600 mb-1">
                         <Clock size={18} />
@@ -415,7 +418,7 @@ function LocalAnalyticsView() {
             </div>
 
             {/* Charts */}
-            <div className="grid grid-cols-2 gap-5 print:flex print:flex-col print:gap-8">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 print:flex print:flex-col print:gap-8">
                 <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm print:break-inside-avoid overflow-hidden">
                     <h3 className="text-sm font-bold text-slate-800 mb-4">
                         Sample Vehicle Volume by Time
@@ -467,7 +470,7 @@ function LocalAnalyticsView() {
                         <h3 className="text-sm font-bold text-slate-800">
                             Sample Avg Loading Duration vs Limit
                         </h3>
-                        <span className="text-[10px] font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-200">
+                        <span className="text-[10px] max-sm:text-xs font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded border border-red-200">
                             Example 15m Limit
                         </span>
                     </div>
@@ -542,14 +545,14 @@ function LocalAnalyticsView() {
 
             {/* Table */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col print:break-inside-avoid">
-                <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/50">
+                <div className="px-4 py-4 sm:px-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
                     <h3 className="text-sm font-bold text-slate-800">
                         Sample Violation Entries
                     </h3>
                     <div className="relative print:hidden">
                         <button
                             onClick={() => setShowExportMenu(!showExportMenu)}
-                            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors"
+                            className="flex items-center gap-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-3 py-1.5 max-sm:min-h-11 rounded-lg text-xs font-bold transition-colors"
                         >
                             <Download size={14} />
                             Export Sample CSV/PDF
@@ -561,7 +564,7 @@ function LocalAnalyticsView() {
                                         handleExportCSV();
                                         setShowExportMenu(false);
                                     }}
-                                    className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                                    className="w-full text-left px-4 py-2 max-sm:py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                                 >
                                     Download Sample CSV
                                 </button>
@@ -570,18 +573,18 @@ function LocalAnalyticsView() {
                                         setShowExportMenu(false);
                                         window.print();
                                     }}
-                                    className="w-full text-left px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 border-t border-slate-100"
+                                    className="w-full text-left px-4 py-2 max-sm:py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 border-t border-slate-100"
                                 >
                                     Print / Save Sample PDF
-                                    <span className="mt-1 block text-[10px] font-normal text-slate-500">A4 portrait report · 2 pages</span>
+                                    <span className="mt-1 block text-[10px] max-sm:text-xs font-normal text-slate-500">A4 portrait report · 2 pages</span>
                                 </button>
                             </div>
                         )}
                     </div>
                 </div>
                 <div className="overflow-x-auto print:overflow-visible print:h-auto print:max-h-none">
-                    <table className="w-full text-left border-collapse print:w-full">
-                        <thead>
+                    <table className="w-full text-left border-collapse print:w-full max-sm:block">
+                        <thead className="max-sm:sr-only">
                             <tr className="bg-slate-50 border-b border-slate-200 text-xs text-slate-500 uppercase tracking-wider font-bold">
                                 <th className="px-5 py-3">Violation ID</th>
                                 <th className="px-5 py-3">Date</th>
@@ -591,23 +594,23 @@ function LocalAnalyticsView() {
                                 <th className="px-5 py-3">Overstay Duration</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 text-sm">
+                        <tbody className="divide-y divide-slate-100 text-sm max-sm:block">
                             {MOCK_VIOLATION_LOGS.map((log) => (
                                 <tr
                                     key={log.id}
-                                    className="hover:bg-slate-50/50 transition-colors"
+                                    className="hover:bg-slate-50/50 transition-colors max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-3 max-sm:gap-y-3 max-sm:px-4 max-sm:py-4"
                                 >
-                                    <td className="px-5 py-3 font-mono font-medium text-slate-700">
+                                    <td data-label="Violation ID" className={`${CELL} font-mono font-medium text-slate-700`}>
                                         {log.id}
                                     </td>
-                                    <td className="px-5 py-3 text-slate-600">{log.date}</td>
-                                    <td className="px-5 py-3 text-slate-600">{log.time}</td>
-                                    <td className="px-5 py-3">
+                                    <td data-label="Date" className={`${CELL} text-slate-600`}>{log.date}</td>
+                                    <td data-label="Time" className={`${CELL} text-slate-600`}>{log.time}</td>
+                                    <td data-label="Slot ID" className={CELL}>
                                         <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-slate-100 text-slate-700 font-bold text-xs">
                                             {log.slot}
                                         </span>
                                     </td>
-                                    <td className="px-5 py-3">
+                                    <td data-label="Vehicle Type" className={CELL}>
                                         <div className="flex items-center gap-1.5">
                                             {log.vehicle === "Bus" ? (
                                                 <Bus size={14} className="text-amber-500" />
@@ -619,7 +622,7 @@ function LocalAnalyticsView() {
                                             </span>
                                         </div>
                                     </td>
-                                    <td className="px-5 py-3">
+                                    <td data-label="Overstay Duration" className={`${CELL} max-sm:col-span-2`}>
                                         <span className="inline-flex items-center gap-1.5 bg-red-50 text-red-700 font-semibold text-xs px-2.5 py-1 rounded-full border border-red-100">
                                             <Timer size={12} />
                                             {log.overstay}

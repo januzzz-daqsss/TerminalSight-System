@@ -287,7 +287,7 @@ export function Sidebar({
                         );
                     })}
 
-                    <div className="mt-auto pt-4 flex flex-col gap-1">
+                    <div className={`mt-auto pt-4 flex flex-col gap-1 ${drawer ? "[&>button]:py-3" : ""}`}>
                         <button
                             onClick={() => window.open("/public-view", "_blank", "noopener,noreferrer")}
                             title={tip("Launch Public View")}

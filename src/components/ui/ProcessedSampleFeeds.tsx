@@ -26,8 +26,8 @@ export function ProcessedSampleFeeds({ health, localOnline, focusedCamera, displ
             </MediaViewport> : !DEMO_MODE && state === 'Disabled' ? <SamplePlayer video={legacyVideo(id)} autoPlay loop label={name} />
                 : <div className="aspect-video bg-slate-950 flex flex-col justify-center items-center text-slate-400 p-6"><Video className="mb-3" /><p>{state}</p></div>}
             <div className="flex gap-3 p-3 text-xs">
-                <button type="button" disabled={!editable || DEMO_MODE} onClick={() => onEdit?.(display)} className="rounded p-1 hover:bg-emerald-50 disabled:opacity-50"><Pencil className="inline mr-1" size={14} />Edit</button>
-                <button type="button" disabled={!editable || DEMO_MODE} onClick={() => onRemove?.(display)} className="rounded p-1 text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 className="inline mr-1" size={14} />Remove</button>
+                <button type="button" disabled={!editable || DEMO_MODE} onClick={() => onEdit?.(display)} className="rounded p-1 max-sm:min-h-11 max-sm:px-3 hover:bg-emerald-50 disabled:opacity-50"><Pencil className="inline mr-1" size={14} />Edit</button>
+                <button type="button" disabled={!editable || DEMO_MODE} onClick={() => onRemove?.(display)} className="rounded p-1 max-sm:min-h-11 max-sm:px-3 text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 className="inline mr-1" size={14} />Remove</button>
             </div>
         </article>;
     })}</>;
