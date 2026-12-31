@@ -26,9 +26,9 @@ export function HostedSnapshotSummary({ initial }: { initial?: HostedSnapshot })
                     <Download size={14} /> Occupancy CSV
                 </button>
             </div>
-            <dl className="grid grid-cols-5 divide-x divide-slate-100">
+            <dl className="flex flex-wrap gap-px bg-slate-100">
                 {figures.map(([label, value]) => (
-                    <div key={label} className="px-5 py-3">
+                    <div key={label} className="min-w-36 flex-1 bg-white px-4 py-3 sm:px-5">
                         <dt className="text-xs font-semibold text-slate-500">{label}</dt>
                         <dd className="text-xl font-extrabold text-slate-800">{value}</dd>
                     </div>

@@ -180,16 +180,16 @@ export function StatsBar({ bays }: { bays: Bay[] }) {
     ];
 
     return (
-        <div className="grid grid-cols-3 gap-5">
+        <div className="grid grid-cols-3 gap-2 sm:gap-5">
             {stats.map(({ label, value, color, bg, border, icon }) => (
-                <div key={label} className={`${bg} rounded-2xl p-5 flex items-center justify-between border ${border} shadow-sm transition-all hover:shadow-md`}>
+                <div key={label} className={`${bg} min-w-0 rounded-2xl p-3 sm:p-5 flex items-center justify-between gap-2 border ${border} shadow-sm transition-all hover:shadow-md`}>
                     <div className="flex flex-col">
-                        <span className="text-slate-500 text-sm font-semibold mb-1">
+                        <span className="text-slate-500 text-xs sm:text-sm font-semibold mb-1">
                             {label}
                         </span>
-                        <span className={`text-3xl font-extrabold ${color}`}>{value}</span>
+                        <span className={`text-2xl sm:text-3xl font-extrabold ${color}`}>{value}</span>
                     </div>
-                    <div className="w-12 h-12 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
+                    <div className="hidden sm:flex w-12 h-12 shrink-0 rounded-full bg-slate-50 items-center justify-center border border-slate-100">
                         {icon}
                     </div>
                 </div>
@@ -237,34 +237,34 @@ export function DashboardView({ bays, focusedBay }: { bays: Bay[]; focusedBay?: 
                 <StatsBar bays={monitoredBays} />
             </div>
 
-            {/* Main 2/3 + 1/3 split */}
-            <div className="flex gap-5 min-h-0">
+            {/* Map with the side panel: beside it from 1536 px (2xl), below it on smaller screens */}
+            <div className="flex flex-col 2xl:flex-row gap-5 min-h-0">
                 {/* 2/3 — Bay Grid */}
                 <div className="flex-[2] min-w-0">
                     {/* ── Spatial Map ── */}
-                    <div className="bg-slate-800 rounded-2xl p-6 shadow-xl border border-slate-700 space-y-6">
+                    <div className="bg-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl border border-slate-700 space-y-6">
                         {/* Integrated Header */}
-                        <div className="flex items-center justify-between border-b border-slate-700 pb-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-700 pb-4">
                             <div>
                                 <h2 className="text-white font-bold text-lg tracking-wide flex items-center gap-2">
                                     2D Spatial Terminal Map
                                 </h2>
                                 <p className="text-slate-400 text-xs font-medium mt-1">
-                                    {DEMO_MODE ? "Illustrative snapshot ? not live camera results" : "Operational results from configured recordings"}
+                                    {DEMO_MODE ? "Illustrative snapshot · not live camera results" : "Operational results from configured recordings"}
                                 </p>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
                                 <button
                                     type="button"
                                     onClick={handleExportCSV}
                                     disabled={DEMO_MODE}
                                     title={DEMO_MODE ? "Saved records require the local system" : undefined}
-                                    className="flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                                    className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-3 py-2 max-sm:min-h-11 text-xs font-bold text-emerald-300 transition-colors hover:bg-emerald-500/25 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                                 >
                                     <Download size={15} />
                                     Export Saved Records
                                 </button>
-                                <div className="flex items-center gap-5 text-xs font-bold text-slate-300 bg-slate-900/50 px-4 py-2 rounded-full border border-slate-700">
+                                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs font-bold text-slate-300 bg-slate-900/50 px-4 py-2 rounded-full border border-slate-700">
                                 <span className="flex items-center gap-2">
                                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
                                     Available
@@ -292,7 +292,7 @@ export function DashboardView({ bays, focusedBay }: { bays: Bay[]; focusedBay?: 
                                     Bays 1–5
                                 </span>
                             </div>
-                            <div className="grid grid-cols-5 gap-3">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                                 {bays
                                     .filter((b) => b.type === "Northbound")
                                     .map((bay) => (
@@ -321,7 +321,7 @@ export function DashboardView({ bays, focusedBay }: { bays: Bay[]; focusedBay?: 
                                     Bays 6–10
                                 </span>
                             </div>
-                            <div className="grid grid-cols-5 gap-3">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                                 {bays
                                     .filter((b) => b.type === "Southbound")
                                     .map((bay) => (
@@ -332,8 +332,8 @@ export function DashboardView({ bays, focusedBay }: { bays: Bay[]; focusedBay?: 
                     </div>
                 </div>
 
-                {/* 1/3 — Feed panel */}
-                <div className="w-80 flex-shrink-0 flex flex-col gap-4">
+                {/* Feed panel: two cards side by side under the map, one column on phones, a 320 px column from 2xl */}
+                <div className="grid gap-4 items-start md:grid-cols-2 2xl:flex 2xl:w-80 2xl:flex-shrink-0 2xl:flex-col">
                     <ViolationsPanel bays={monitoredBays} />
                     <DetectionFeed />
                 </div>

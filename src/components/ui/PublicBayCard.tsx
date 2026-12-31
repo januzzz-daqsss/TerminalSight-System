@@ -15,7 +15,7 @@ export function PublicBayCard({ bay }: { bay: Bay }) {
     if (!isSampleMonitoredBay(bay)) {
         return <div className={`${CARD} border-slate-600 bg-slate-900/60 flex flex-col items-center justify-center gap-3 px-2 text-center text-slate-300`}>
             <h3 className={`${LINE} text-lg font-black sm:text-xl xl:text-[1.5vw]`}>BAY {bay.id}</h3>
-            <p className={`${LINE} text-xs font-bold sm:text-sm xl:text-[0.9vw]`}>NOT MONITORED</p>
+            <p className={`${LINE} text-xs font-bold sm:text-sm xl:text-[max(0.75rem,0.9vw)]`}>NOT MONITORED</p>
         </div>;
     }
     const isAvailable = bay.status === "Available";
@@ -71,7 +71,7 @@ export function PublicBayCard({ bay }: { bay: Bay }) {
                     <div className="h-6"></div> // Spacer to keep layout balanced
                 )}
 
-                {!isAvailable && <div className={`${LINE} px-1 text-xs font-bold leading-tight text-white sm:text-sm xl:text-[1.05vw]`}>{routeLabel(bay)}</div>}
+                {!isAvailable && <div className={`${LINE} line-clamp-2 xl:line-clamp-3 break-words px-1 text-xs font-bold leading-tight text-white sm:text-sm xl:text-[1.05vw]`}>{routeLabel(bay)}</div>}
                 {!isAvailable && <div className={`${LINE} font-mono text-xl font-black text-white sm:text-2xl xl:text-[2vw] 2xl:text-[2.3vw]`}>{publicTimer(bay)}</div>}
 
                 <div className={`${LINE} font-black text-xs sm:text-sm xl:text-[0.95vw] 2xl:text-[1.05vw] tracking-wide ${textClass} drop-shadow-md whitespace-nowrap`}>

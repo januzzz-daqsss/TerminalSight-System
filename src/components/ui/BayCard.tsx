@@ -31,7 +31,7 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
     const wrongType = bay.wrongVehicleType ? bay.alerts?.find(alert => alert.type === "wrong_vehicle_type") : undefined;
 
     const cardBase =
-        "relative flex flex-col rounded-xl border-2 p-4 transition-all duration-300 select-none";
+        "relative flex min-w-0 flex-col rounded-xl border-2 p-3 sm:p-4 transition-all duration-300 select-none";
 
     const cardStyle = isAvailable
         ? `${cardBase} bg-emerald-50 border-emerald-400 shadow-sm`
@@ -43,13 +43,13 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
         <div id={`bay-${bay.id}`} tabIndex={-1} className={`${cardStyle} ${highlighted ? "ring-4 ring-sky-500 ring-offset-4" : ""}`}>
             {/* Overstay pulse ring */}
             {isOverstaying && (
-                <span className="absolute inset-0 rounded-xl border-2 border-red-500 animate-ping opacity-30 pointer-events-none" />
+                <span className="absolute inset-0 rounded-xl border-2 border-red-500 animate-ping opacity-30 pointer-events-none motion-reduce:hidden" />
             )}
 
             {/* Bay header */}
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
                 <span
-                    className={`text-xs font-bold tracking-widest uppercase ${isAvailable
+                    className={`whitespace-nowrap text-xs font-bold tracking-widest uppercase ${isAvailable
                             ? "text-emerald-700"
                             : isOccupied
                                 ? "text-amber-700"
@@ -60,17 +60,17 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                 </span>
 
                 {isAvailable && (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold bg-emerald-500 text-white px-2 py-0.5 rounded-full">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-emerald-500 text-white px-2 py-0.5 rounded-full">
                         <CheckCircle2 size={10} /> Available
                     </span>
                 )}
                 {isOccupied && (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold bg-amber-500 text-white px-2 py-0.5 rounded-full">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-amber-500 text-white px-2 py-0.5 rounded-full">
                         <Timer size={10} /> Occupied
                     </span>
                 )}
                 {isOverstaying && (
-                    <span className="flex items-center gap-1 text-[10px] font-semibold bg-red-600 text-white px-2 py-0.5 rounded-full animate-pulse">
+                    <span className="flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold bg-red-600 text-white px-2 py-0.5 rounded-full animate-pulse">
                         <ShieldAlert size={10} /> Overstaying
                     </span>
                 )}
@@ -111,20 +111,20 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-start gap-1.5" title={routeLabel(bay)}>
                         <MapPin
                             size={12}
-                            className={isOccupied ? "text-amber-500" : "text-red-500"}
+                            className={`mt-0.5 shrink-0 ${isOccupied ? "text-amber-500" : "text-red-500"}`}
                         />
                         <span
-                            className={`text-[11px] ${isOccupied ? "text-amber-700" : "text-red-700"}`}
+                            className={`line-clamp-3 min-w-0 break-words text-[11px] ${isOccupied ? "text-amber-700" : "text-red-700"}`}
                         >
                             {routeLabel(bay)}
                         </span>
                     </div>
 
                     <div
-                        className={`mt-auto rounded-lg px-3 py-2 flex items-center justify-between ${isOccupied ? "bg-amber-100" : "bg-red-100"
+                        className={`mt-auto rounded-lg px-2 py-2 sm:px-3 flex flex-wrap items-center justify-between gap-x-2 ${isOccupied ? "bg-amber-100" : "bg-red-100"
                             }`}
                     >
                         <Clock
@@ -132,11 +132,11 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                             className={isOccupied ? "text-amber-600" : "text-red-600"}
                         />
                         <span
-                            className={`font-mono text-sm font-bold ${isOccupied ? "text-amber-800" : "text-red-800"}`}
+                            className={`flex flex-wrap items-baseline justify-end gap-x-1 font-mono text-sm font-bold ${isOccupied ? "text-amber-800" : "text-red-800"}`}
                         >
                             {isOccupied
-                                ? `${formatTimer(bay.timeRemaining!)} remaining`
-                                : `-${formatTimer(bay.timeRemaining!)} overstayed`}
+                                ? <>{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] font-semibold">remaining</span></>
+                                : <>-{formatTimer(bay.timeRemaining!)} <span className="font-sans text-[11px] font-semibold">overstayed</span></>}
                         </span>
                     </div>
 
@@ -152,9 +152,9 @@ export function BayCard({ bay, highlighted = false }: { bay: Bay; highlighted?: 
                     )}
 
                     {isOverstaying && (
-                        <div className="flex items-center gap-1.5 bg-red-600 text-white rounded-lg px-3 py-1.5">
-                            <Activity size={12} className="animate-pulse" />
-                            <span className="text-[10px] font-bold tracking-wide uppercase">
+                        <div className="flex items-center gap-1.5 bg-red-600 text-white rounded-lg px-2 sm:px-3 py-1.5">
+                            <Activity size={12} className="shrink-0 animate-pulse" />
+                            <span className="min-w-0 text-[10px] font-bold leading-tight tracking-wide uppercase">
                                 Audio Alert Triggered
                             </span>
                         </div>

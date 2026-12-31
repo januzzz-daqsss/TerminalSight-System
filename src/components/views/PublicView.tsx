@@ -11,6 +11,8 @@ const ROW = 'bg-slate-900 max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-c
 const CELL = 'px-3 py-3 lg:px-5 2xl:py-2 max-sm:p-0';
 const BAY_CELL = `rounded-l-xl border-l-4 ${CELL} text-2xl font-black xl:text-3xl 2xl:text-4xl max-sm:rounded-none max-sm:border-0`;
 const STATUS_CELL = `${CELL} max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end`;
+// Long names (over 32 characters) use a smaller, still large, size so a TV row stays one or two lines.
+const LONG_ROUTE = 32;
 const PhoneLabel = ({ text }: { text: string }) => <span className="mr-2 text-sm font-bold uppercase tracking-widest text-slate-400 sm:hidden">{text}</span>;
 
 export function PublicView({ bays, now, live }: { bays: Bay[]; now: Date; live: boolean }) {
@@ -25,7 +27,7 @@ export function PublicView({ bays, now, live }: { bays: Bay[]; now: Date; live: 
         </header>
         <div className="px-3 pt-3 sm:px-6 xl:px-10"><SampleCoverageNotice dark /></div>
         {!live && <div role="status" className="bg-amber-400/15 px-4 py-3 text-center font-semibold text-amber-200 sm:px-8">Live updates unavailable. Please confirm bay information with terminal staff.</div>}
-        <main className="min-h-0 flex-1 px-3 py-4 sm:px-6 lg:overflow-y-auto xl:px-10">
+        <main className="min-h-0 flex-1 px-3 py-4 sm:px-6 lg:overflow-y-auto lg:py-2 xl:px-10">
             <table className="w-full border-separate border-spacing-y-2 text-left max-sm:block lg:h-full">
                 <thead className="max-sm:sr-only"><tr className="text-sm uppercase tracking-widest text-slate-400 xl:text-lg">
                     <th className="px-3 pb-2 lg:px-5">Bay</th><th className="px-3 pb-2 lg:px-5">Route / Destination</th><th className="px-3 pb-2 lg:px-5">Vehicle</th><th className="px-3 pb-2 lg:px-5">Status</th><th className="px-3 pb-2 text-right lg:px-5">Time</th>
@@ -35,7 +37,7 @@ export function PublicView({ bays, now, live }: { bays: Bay[]; now: Date; live: 
                     if (!isSampleMonitoredBay(bay)) return <tr key={bay.id} className={`${ROW} text-slate-400 max-sm:border-slate-600`}>
                         <td className={`${BAY_CELL} border-slate-600`}>{bayNumber}</td>
                         <td className={`${CELL} text-lg max-sm:col-span-2 max-sm:text-base`} colSpan={2}>Camera offline or no current monitoring</td>
-                        <td className={`${STATUS_CELL} text-base font-bold xl:text-xl`}>NOT MONITORED</td>
+                        <td className={`${STATUS_CELL} whitespace-nowrap text-base font-bold xl:text-xl`}>NOT MONITORED</td>
                         <td className={`rounded-r-xl ${CELL} text-right text-2xl max-sm:hidden`}>—</td>
                     </tr>;
                     const status = passengerStatus(bay);
@@ -43,12 +45,12 @@ export function PublicView({ bays, now, live }: { bays: Bay[]; now: Date; live: 
                     const phoneHidden = bay.status === 'Available' ? 'max-sm:hidden' : '';
                     return <tr key={bay.id} className={`${ROW} max-sm:border-emerald-600`}>
                         <td className={`${BAY_CELL} border-emerald-600`}>{bayNumber}</td>
-                        <td className={`${CELL} text-[clamp(1.1rem,1.7vw,2.3rem)] font-bold max-sm:col-span-2 max-sm:text-xl ${bay.route ? 'text-white' : 'text-slate-400'} ${phoneHidden}`}>
+                        <td className={`${CELL} ${routeLabel(bay).length > LONG_ROUTE ? 'text-[clamp(1rem,1.25vw,1.7rem)]' : 'text-[clamp(1.1rem,1.7vw,2.3rem)]'} font-bold max-sm:col-span-2 max-sm:text-xl ${bay.route ? 'text-white' : 'text-slate-400'} ${phoneHidden}`}>
                             {routeLabel(bay)}
                             {bay.status !== 'Available' && bay.route && !!bay.routeDetails?.length &&
                                 <span className="ml-3 inline-block text-[0.75em] font-semibold text-emerald-300 max-sm:ml-0 max-sm:block">· {bay.routeDetails.join(' · ')}</span>}
                         </td>
-                        <td className={`${CELL} text-lg text-slate-300 xl:text-2xl 2xl:text-3xl ${phoneHidden}`}>{bay.status === 'Available' ? '\u2014' : bay.vehicleType || 'Vehicle'}</td>
+                        <td className={`${CELL} whitespace-nowrap text-lg text-slate-300 xl:text-2xl 2xl:text-3xl ${phoneHidden}`}>{bay.status === 'Available' ? '\u2014' : bay.vehicleType || 'Vehicle'}</td>
                         <td className={STATUS_CELL}><span className={`inline-block rounded-lg border px-3 py-2 text-base font-bold tracking-wide xl:text-xl 2xl:text-2xl ${publicStatusClasses[status]}`}>{status}</span></td>
                         <td className={`rounded-r-xl ${CELL} text-right font-mono text-2xl font-bold tabular-nums xl:text-3xl 2xl:text-4xl max-sm:col-start-2 max-sm:row-start-3 ${phoneHidden}`}><PhoneLabel text="Time" />{publicTimer(bay)}</td>
                     </tr>;

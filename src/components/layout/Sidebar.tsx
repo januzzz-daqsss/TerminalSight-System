@@ -18,9 +18,10 @@ import {
     History,
     PanelLeftClose,
     PanelLeftOpen,
+    X,
 } from "lucide-react";
 import {
-    FULL_WIDTH, PEEK_CLOSE_MS, PEEK_OPEN_MS, RAIL_WIDTH, NARROW_WIDTH,
+    DRAWER_QUERY, FULL_WIDTH, PEEK_CLOSE_MS, PEEK_OPEN_MS, RAIL_WIDTH, NARROW_WIDTH,
     readSidebarPrefs, writeSidebarPrefs, type SidebarPrefs,
 } from "./sidebarPrefs";
 
@@ -47,6 +48,21 @@ function viewportWidth(): number {
     return typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : NARROW_WIDTH;
 }
 
+/** True on phone-width windows. Server rendering and tests (no matchMedia) get the rail layout. */
+function useDrawerLayout(): boolean {
+    const query = () => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(DRAWER_QUERY) : null;
+    const [drawer, setDrawer] = useState(() => query()?.matches ?? false);
+    useEffect(() => {
+        const media = query();
+        if (!media) return;
+        const update = () => setDrawer(media.matches);
+        update();
+        media.addEventListener("change", update);
+        return () => media.removeEventListener("change", update);
+    }, []);
+    return drawer;
+}
+
 function isFocusVisible(element: EventTarget | null): boolean {
     try { return element instanceof Element && element.matches(":focus-visible"); } catch { return false; }
 }
@@ -59,6 +75,8 @@ export function Sidebar({
     system,
     onSystemDetails,
     initialPrefs,
+    drawerOpen = false,
+    onDrawerClose,
 }: {
     hostedAdmin?: boolean;
     activeTab: string;
@@ -68,17 +86,52 @@ export function Sidebar({
     onSystemDetails: () => void;
     /** Tests only: start from these preferences instead of reading storage. */
     initialPrefs?: SidebarPrefs;
+    /** Phones only: whether the slide-in drawer is open (opened from the header's menu button). */
+    drawerOpen?: boolean;
+    onDrawerClose?: () => void;
 }) {
     const [prefs, setPrefs] = useState<SidebarPrefs>(() => initialPrefs ?? readSidebarPrefs(sidebarStorage(), viewportWidth()));
     // Peek: the collapsed rail temporarily shown at full width as an overlay.
     const [peek, setPeek] = useState(false);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const panel = useRef<HTMLElement>(null);
+    const closeButton = useRef<HTMLButtonElement>(null);
+    // Phones: a drawer over the content. Tablets and up: the rail / expanded sidebar as before.
+    const drawer = useDrawerLayout();
+    const shown = drawer && drawerOpen;
+    // Kept in a ref so the clock's once-a-second re-render does not re-run the focus effect below.
+    const closeDrawerRef = useRef(onDrawerClose);
+    useEffect(() => { closeDrawerRef.current = onDrawerClose; });
+    const closeDrawer = () => closeDrawerRef.current?.();
 
     const collapsed = prefs.collapsed;
-    const open = !collapsed || peek; // labels visible
+    const open = drawer || !collapsed || peek; // labels visible
     const clearTimer = () => { clearTimeout(timer.current); timer.current = undefined; };
     useEffect(() => clearTimer, []);
+    // Turning a phone to a wider layout closes the drawer, so it does not reappear later.
+    useEffect(() => { if (!drawer && drawerOpen) closeDrawerRef.current?.(); }, [drawer, drawerOpen]);
+    // Open drawer: focus moves in, Tab stays inside, Escape closes, and focus returns afterwards.
+    useEffect(() => {
+        if (!shown) return;
+        const previous = document.activeElement as HTMLElement | null;
+        closeButton.current?.focus();
+        const keyboard = (event: globalThis.KeyboardEvent) => {
+            if (event.key === "Escape") { closeDrawerRef.current?.(); return; }
+            if (event.key !== "Tab" || !panel.current) return;
+            const items = [...panel.current.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input:not([disabled])")];
+            if (!items.length) return;
+            const first = items[0], last = items[items.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        };
+        document.addEventListener("keydown", keyboard);
+        return () => {
+            document.removeEventListener("keydown", keyboard);
+            // Back to the menu button: a tap does not always focus it (iOS), so "previous" may be the page itself.
+            const opener = document.querySelector<HTMLElement>('button[aria-controls="admin-drawer"]');
+            (opener ?? previous)?.focus();
+        };
+    }, [shown]);
 
     const closePeek = () => { clearTimer(); setPeek(false); };
     const update = (change: Partial<SidebarPrefs>) => {
@@ -91,21 +144,21 @@ export function Sidebar({
 
     // Mouse only: touch and pen have no hover, so they use the toggle.
     const onPointerEnter = (event: PointerEvent) => {
-        if (!collapsed || !prefs.hoverPeek || event.pointerType !== "mouse") return;
+        if (drawer || !collapsed || !prefs.hoverPeek || event.pointerType !== "mouse") return;
         clearTimer();
         timer.current = setTimeout(() => setPeek(true), PEEK_OPEN_MS);
     };
     const onPointerLeave = (event: PointerEvent) => {
-        if (!collapsed || event.pointerType !== "mouse") return;
+        if (drawer || !collapsed || event.pointerType !== "mouse") return;
         clearTimer();
         timer.current = setTimeout(() => setPeek(false), PEEK_CLOSE_MS);
     };
     // Keyboard focus in the rail shows the labels; a mouse click does not (no :focus-visible).
     const onFocus = (event: FocusEvent) => {
-        if (collapsed && isFocusVisible(event.target)) { clearTimer(); setPeek(true); }
+        if (!drawer && collapsed && isFocusVisible(event.target)) { clearTimer(); setPeek(true); }
     };
     const onBlur = (event: FocusEvent) => {
-        if (collapsed && !panel.current?.contains(event.relatedTarget as Node | null)) closePeek();
+        if (!drawer && collapsed && !panel.current?.contains(event.relatedTarget as Node | null)) closePeek();
     };
     const onKeyDown = (event: KeyboardEvent) => {
         if (event.key === "Escape" && peek) closePeek();
@@ -123,21 +176,30 @@ export function Sidebar({
 
     return (
         // The slot reserves layout space; peeking widens only the panel, so the content never moves.
+        // On phones the slot takes no space and the panel slides in over the content.
         <div
             className={`relative shrink-0 print-hide transition-[width] ${MOTION}`}
-            style={{ width: collapsed ? RAIL_WIDTH : FULL_WIDTH }}
+            style={{ width: drawer ? 0 : collapsed ? RAIL_WIDTH : FULL_WIDTH }}
         >
+            {shown && <div aria-hidden="true" onClick={closeDrawer} className="fixed inset-0 z-[55] bg-slate-900/50" style={{ animation: "fade-in 200ms ease-out both" }} />}
             <aside
                 ref={panel}
+                id="admin-drawer"
                 aria-label="Admin navigation"
+                role={shown ? "dialog" : undefined}
+                aria-modal={shown ? true : undefined}
+                inert={drawer && !drawerOpen}
                 data-collapsed={collapsed}
                 data-peek={peek}
+                data-drawer={drawer || undefined}
                 onPointerEnter={onPointerEnter}
                 onPointerLeave={onPointerLeave}
                 onFocus={onFocus}
                 onBlur={onBlur}
                 onKeyDown={onKeyDown}
-                className={`absolute inset-y-0 left-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-[width,box-shadow] ${MOTION} ${peek ? "shadow-2xl shadow-black/40" : ""}`}
+                className={drawer
+                    ? `fixed inset-y-0 left-0 z-[60] flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-transform ${MOTION} ${drawerOpen ? "translate-x-0 shadow-2xl shadow-black/40" : "-translate-x-full"}`
+                    : `absolute inset-y-0 left-0 z-50 flex flex-col overflow-x-hidden overflow-y-auto bg-slate-900 transition-[width,box-shadow] ${MOTION} ${peek ? "shadow-2xl shadow-black/40" : ""}`}
                 style={{ width: open ? FULL_WIDTH : RAIL_WIDTH }}
             >
                 {/* Branding and collapse toggle */}
@@ -156,7 +218,16 @@ export function Sidebar({
                                 </p>
                             </div>
                         )}
-                        <button
+                        {drawer ? <button
+                            ref={closeButton}
+                            type="button"
+                            onClick={closeDrawer}
+                            aria-label="Close menu"
+                            title="Close menu"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-400"
+                        >
+                            <X size={20} />
+                        </button> : <button
                             type="button"
                             onClick={toggle}
                             aria-expanded={!collapsed}
@@ -166,12 +237,13 @@ export function Sidebar({
                             className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-2 focus-visible:outline-emerald-400"
                         >
                             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-                        </button>
+                        </button>}
                     </div>
                 </div>
 
                 <button
-                    onClick={onSystemDetails}
+                    // In the drawer, close it first so the status dialog does not open on top of it.
+                    onClick={() => { if (drawer) closeDrawer(); onSystemDetails(); }}
                     disabled={DEMO_MODE}
                     aria-label="Open local and cloud system status"
                     title={tip(`Local System: ${localState} · Cloud Sync: ${cloudState}`)}
@@ -200,10 +272,10 @@ export function Sidebar({
                         return (
                             <button
                                 key={id}
-                                onClick={() => { closePeek(); setActiveTab(id); }}
+                                onClick={() => { closePeek(); setActiveTab(id); if (drawer) closeDrawer(); }}
                                 title={tip(text)}
                                 aria-current={active ? "page" : undefined}
-                                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium overflow-hidden transition-all duration-150 group ${active
+                                className={`w-full flex items-center gap-3 px-3 ${drawer ? "py-3" : "py-2.5"} rounded-lg text-sm font-medium overflow-hidden transition-all duration-150 group ${active
                                         ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/30"
                                         : "text-slate-400 hover:bg-slate-800 hover:text-slate-100"
                                     }`}
@@ -248,7 +320,7 @@ export function Sidebar({
                     </div>
                 </nav>
 
-                {open && (
+                {open && !drawer && (
                     <label className="flex items-center justify-between gap-2 px-4 py-2 border-t border-slate-700/60 text-[11px] text-slate-400 whitespace-nowrap cursor-pointer">
                         <span>Expand on hover when collapsed</span>
                         <input

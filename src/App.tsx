@@ -61,6 +61,9 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
     const [liveDataReady, setLiveDataReady] = useState(false);
     const [showSystem, setShowSystem] = useState(false);
     const closeSystem = useCallback(() => setShowSystem(false), []);
+    // Phones: the navigation drawer opened from the header's menu button.
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const closeDrawer = useCallback(() => setDrawerOpen(false), []);
     const [focusTarget, setFocusTarget] = useState<{ target: Target; nonce: number } | null>(null);
     const notifications = useNotifications(bays, access.canOperateTerminal && !isPublic, liveDataReady);
     const inspectNotice = (notice: Notice) => {
@@ -176,6 +179,8 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                 onSystemDetails={() => { if (access.canOperateTerminal) setShowSystem(true); }}
                 activeTab={activeTab}
                 setActiveTab={setActiveTab}
+                drawerOpen={drawerOpen}
+                onDrawerClose={closeDrawer}
                 onLogout={() => {
                     if (hostedLogout) { hostedLogout(); return; }
                     if (DEMO_MODE) { window.location.replace('/'); return; }
@@ -199,15 +204,18 @@ function TerminalApp({ hostedLogout, demoVisitor = false }: { hostedLogout?: () 
                     markUnread={notifications.markUnread}
                     markAllRead={notifications.markAllRead}
                     inspect={inspectNotice}
+                    onMenu={() => setDrawerOpen(true)}
+                    menuOpen={drawerOpen}
                 />
 
-                {hostedLogout && <p role="status" className="px-5 py-2 bg-emerald-50 text-emerald-900">Hosted administrator · Recorded-data snapshot (read-only) · No live terminal synchronization</p>}
-                {DEMO_MODE && <aside role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900"><strong>Hosted demonstration.</strong> {DEMO_DESCRIPTION}</aside>}
+                {hostedLogout && <p role="status" className="px-3 py-2 bg-emerald-50 text-emerald-900 sm:px-5">Hosted administrator · Recorded-data snapshot (read-only) · No live terminal synchronization</p>}
+                {/* Dashboard and Camera Zones show the same notice themselves (SampleCoverageNotice); show it once. */}
+                {DEMO_MODE && !['dashboard', 'camera'].includes(activeTab) && <aside role="status" className="shrink-0 border-b border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900 sm:px-5"><strong>Hosted demonstration.</strong> {DEMO_DESCRIPTION}</aside>}
                 {/* Floating overlay below the header: it never moves or resizes the content. */}
                 <NotificationStack banners={notifications.banners} dismiss={notifications.dismiss} inspect={inspectNotice} />
                 {showSystem && <SystemDetails system={notifications.system} close={closeSystem} testNotification={notifications.testNotification} />}
                 {/* Scrollable content */}
-                <main className="flex-1 overflow-y-auto print:overflow-visible print:p-0 p-5 space-y-5">
+                <main className="flex-1 overflow-y-auto print:overflow-visible print:p-0 p-3 space-y-5 sm:p-5">
                     <Suspense fallback={<p role="status" className="flex items-center gap-3 text-sm font-semibold text-slate-500">
                         <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-emerald-500/30 border-t-amber-500 border-r-emerald-500 animate-spin motion-reduce:animate-none" />
                         Loading…

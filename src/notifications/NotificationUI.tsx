@@ -11,7 +11,7 @@ const BANNER_MS = 7000;
  */
 export function NotificationStack({ banners, dismiss, inspect }: { banners: BannerEntry[]; dismiss: (id: string) => void; inspect: (notice: Notice) => void }) {
     if (!banners.length) return null;
-    return <div data-testid="notification-stack" className="pointer-events-none absolute right-5 top-[4.75rem] z-40 flex w-[min(28rem,calc(100%-2.5rem))] flex-col print:hidden">
+    return <div data-testid="notification-stack" className="pointer-events-none absolute right-3 top-[4.75rem] z-40 flex w-[min(28rem,calc(100%-1.5rem))] flex-col sm:right-5 sm:w-[min(28rem,calc(100%-2.5rem))] print:hidden">
         {banners.map(({ notice, leaving }) => <div key={notice.id} className="banner-slot" data-leaving={leaving || undefined} inert={leaving}>
             <div className="banner-slot-inner"><NotificationBanner notice={notice} leaving={leaving} dismiss={dismiss} inspect={inspect} /></div>
         </div>)}
@@ -44,7 +44,7 @@ export function NotificationBanner({ notice, leaving = false, dismiss, inspect }
                 <p className="mt-1 text-xs text-slate-600">{notice.message}</p>
                 <span className="mt-1 block text-xs text-emerald-700">View details</span>
             </button>
-            <button aria-label="Dismiss notification" onClick={() => dismiss(notice.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100"><X size={16} /></button>
+            <button aria-label="Dismiss notification" onClick={() => dismiss(notice.id)} className="rounded p-1 text-slate-500 hover:bg-slate-100 max-sm:-m-2 max-sm:p-3"><X size={16} /></button>
         </div>
         <div className="h-1 bg-amber-100" aria-hidden="true"><div className="h-full origin-left bg-amber-500" style={{ transform: `scaleX(${remaining})` }} /></div>
     </section>;

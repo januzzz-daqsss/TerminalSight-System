@@ -4,6 +4,8 @@
 export const SIDEBAR_KEY = 'terminalsight-sidebar';
 /** Below this window width the sidebar starts collapsed until the user chooses. */
 export const NARROW_WIDTH = 1024;
+/** Up to this window width (phones) the sidebar is a slide-in drawer instead of a rail. Matches Tailwind's md breakpoint. */
+export const DRAWER_QUERY = '(max-width: 767px)';
 export const RAIL_WIDTH = 68;
 export const FULL_WIDTH = 256;
 /** Hover delay before peeking, and delay before closing after the pointer leaves (ms). */
